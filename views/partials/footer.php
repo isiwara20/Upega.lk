@@ -95,10 +95,10 @@
                         </details>
                     </div>
 
-                    <!-- Stay Updated Column -->
+                    <!-- Stay Tuned Column -->
                     <div class="footer-col footer-newsletter-col">
                         <details class="footer-accordion" open>
-                            <summary>Stay Updated</summary>
+                            <summary>Stay Tuned</summary>
                             <div class="footer-accordion-body">
                         <p>Subscribe to get updates on new arrivals, offers and more.</p>
                         <form class="newsletter-form" data-ajax onsubmit="handleNewsletterSubscribe(event)">

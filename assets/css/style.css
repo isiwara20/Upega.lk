@@ -2948,7 +2948,7 @@ body.mobile-cat-open {
     }
 
     .footer-grid {
-        grid-template-columns: repeat(4, 1fr) !important;
+        grid-template-columns: repeat(3, 1fr) !important;
         gap: 28px 20px !important;
     }
 
@@ -2956,6 +2956,13 @@ body.mobile-cat-open {
         grid-column: 1 / -1 !important;
         padding-right: 0 !important;
         margin-bottom: 10px;
+    }
+
+    .footer-newsletter-col {
+        grid-column: 1 / -1 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin-top: 10px;
     }
 
     .nav-action-text {
@@ -2968,6 +2975,25 @@ body.mobile-cat-open {
 
     .search-desktop {
         max-width: 320px;
+    }
+}
+
+@media (min-width: 540px) and (max-width: 992px) {
+    .footer-newsletter-col .newsletter-input-wrap {
+        flex-direction: row !important;
+        align-items: stretch;
+        max-width: 480px;
+        gap: 10px;
+    }
+    .footer-newsletter-col .newsletter-input-wrap input {
+        flex: 1 1 auto;
+        width: auto !important;
+    }
+    .footer-newsletter-col .btn-subscribe {
+        width: auto !important;
+        white-space: nowrap;
+        padding: 11px 24px !important;
+        flex-shrink: 0;
     }
 }
 
@@ -3051,13 +3077,15 @@ body.mobile-cat-open {
     }
 
     .footer-grid {
-        grid-template-columns: 1fr 1fr;
-        gap: 24px 16px;
+        grid-template-columns: 1fr;
+        gap: 20px 16px;
     }
 
     .footer-brand-col,
+    .footer-col,
     .footer-newsletter-col {
-        grid-column: 1 / -1;
+        grid-column: 1 / -1 !important;
+        width: 100% !important;
     }
 
     .footer-top {
@@ -3164,16 +3192,89 @@ body.mobile-cat-open {
         margin-bottom: 0;
     }
 
+    .footer-newsletter-col {
+        grid-column: 1 / -1 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
     .footer-newsletter-col .footer-accordion {
-        border-bottom: none;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+        width: 100% !important;
     }
 
     .footer-newsletter-col .footer-accordion > summary {
-        padding-top: 4px;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        width: 100% !important;
+        padding: 14px 0 !important;
+        cursor: pointer !important;
+        pointer-events: auto !important;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .footer-newsletter-col .footer-accordion > summary::before {
+        display: none !important;
+    }
+
+    .footer-newsletter-col .footer-accordion > summary::after {
+        display: block !important;
+        content: '\f078' !important;
+        font-family: 'Font Awesome 6 Free' !important;
+        font-weight: 900 !important;
+        font-size: 11px !important;
+        color: rgba(255, 255, 255, 0.55) !important;
+        transition: transform 0.2s ease;
+        flex-shrink: 0;
+    }
+
+    .footer-newsletter-col .footer-accordion[open] > summary::after {
+        transform: rotate(180deg) !important;
+    }
+
+    .footer-newsletter-col .footer-accordion > .footer-accordion-body {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 0 16px !important;
+        box-sizing: border-box !important;
     }
 
     .footer-newsletter-col .footer-accordion-body > p {
         margin-top: 0;
+        margin-bottom: 12px;
+        width: 100% !important;
+        line-height: 1.5;
+        font-size: 13px;
+    }
+
+    .footer-newsletter-col .newsletter-form,
+    .footer-newsletter-col .newsletter-input-wrap {
+        width: 100% !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    .footer-newsletter-col .newsletter-input-wrap input {
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    .footer-newsletter-col .btn-subscribe {
+        width: 100% !important;
+        box-sizing: border-box !important;
+    }
+
+    .footer-newsletter-col .payment-section,
+    .footer-newsletter-col .payment-icons {
+        width: 100% !important;
+    }
+
+    .footer-newsletter-col .payment-icons .payment-methods-banner {
+        max-width: 100% !important;
+        width: auto !important;
+        height: auto !important;
     }
 
     .payment-section {
@@ -3284,8 +3385,10 @@ body.mobile-cat-open {
     }
 
     .footer-brand-col,
+    .footer-col,
     .footer-newsletter-col {
-        grid-column: auto;
+        grid-column: 1 / -1 !important;
+        width: 100% !important;
     }
 
     .footer-logo-img {
