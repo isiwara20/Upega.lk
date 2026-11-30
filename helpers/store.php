@@ -323,11 +323,7 @@ function store_handle_brand_upload(string $field, string $prefix): array
     }
 
     $allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-    $mime = $finfo ? finfo_file($finfo, $file['tmp_name']) : '';
-    if ($finfo) {
-        finfo_close($finfo);
-    }
+    $mime = safe_file_mime_type($file['tmp_name'], $file['name'] ?? '');
     if (!in_array($mime, $allowed, true)) {
         return ['ok' => false, 'error' => 'Please upload a JPG, PNG, or WebP image'];
     }

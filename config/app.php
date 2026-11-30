@@ -133,6 +133,7 @@ define('STORE_LINKEDIN_URL', '');
 // Currency (base prices in DB are LKR)
 require_once __DIR__ . '/currency.php';
 require_once __DIR__ . '/../helpers/currency.php';
+require_once __DIR__ . '/../helpers/file_utils.php';
 require_once __DIR__ . '/../helpers/images.php';
 require_once __DIR__ . '/../helpers/email.php';
 require_once __DIR__ . '/../helpers/invoice.php';

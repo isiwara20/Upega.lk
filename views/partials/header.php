@@ -57,8 +57,10 @@ if ($currentNavScript === 'shop.php' || strpos($currentNavPath, '/shop.php') !==
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo $pageTitle ?? SITE_NAME . ' - ' . STORE_TAGLINE; ?></title>
-    <link rel="icon" href="<?php echo htmlspecialchars(asset_image_url('assets/images/favicon.png'), ENT_QUOTES, 'UTF-8'); ?>" type="image/webp" sizes="64x64">
-    <link rel="icon" href="<?php echo BASE_URL; ?>assets/images/favicon.png" type="image/png" sizes="64x64">
+    <link rel="icon" href="<?php echo BASE_URL; ?>favicon.ico" sizes="any">
+    <link rel="icon" href="<?php echo BASE_URL; ?>assets/images/favicon_32x32.png" type="image/png" sizes="32x32">
+    <link rel="icon" href="<?php echo BASE_URL; ?>assets/images/favicon.png" type="image/png" sizes="128x128">
+    <link rel="apple-touch-icon" href="<?php echo BASE_URL; ?>assets/images/apple-touch-icon.png">
     <meta name="description" content="<?php echo htmlspecialchars($pageMetaDescription ?? store_display_name() . ' - ' . store_tagline() . '. Shop quality products online at ' . STORE_DOMAIN . '. Operated by ' . store_owner_company()); ?>">
     <?php if (!empty($pageOg) && is_array($pageOg)): ?>
     <meta property="og:site_name" content="<?php echo htmlspecialchars(SITE_NAME); ?>">
@@ -109,10 +111,10 @@ if ($currentNavScript === 'shop.php' || strpos($currentNavPath, '/shop.php') !==
         #page-wrapper{background:#fff}
         #site-chrome{--lumak-topbar-real:38px;--lumak-topbar-h:var(--lumak-topbar-real);--lumak-navbar-h:86px;--lumak-catnav-h:42px;--lumak-header-total-h:calc(var(--lumak-topbar-h) + var(--lumak-navbar-h) + var(--lumak-catnav-h));position:-webkit-sticky;position:sticky;top:0;left:0;right:0;z-index:1000;width:100%;background:#fff;box-shadow:0 2px 12px rgba(254, 86, 39,0.08)}
         #main-content{overflow-x:clip}
-        .top-bar-slot{height:var(--lumak-topbar-real);overflow:visible;transition:height .26s cubic-bezier(.4,0,.2,1);will-change:height}
-        #site-chrome.is-scrolled .top-bar-slot{height:0;overflow:hidden}
+        .top-bar-slot{position:relative;z-index:200;height:var(--lumak-topbar-real);overflow:visible;transition:height .26s cubic-bezier(.4,0,.2,1);will-change:height}
+        #site-chrome.is-scrolled .top-bar-slot{height:0;overflow:hidden;z-index:auto}
         #site-chrome.is-scrolled{--lumak-topbar-h:0px}
-        .top-bar{background:linear-gradient(90deg, #08183C 0%, #16264D 62%, #7013A0 100%);color:#fff;font-size:11.5px;padding:8px 0;height:var(--lumak-topbar-real);box-sizing:border-box;display:flex;align-items:center;position:relative;z-index:30;overflow:visible!important}
+        .top-bar{background:linear-gradient(90deg, #08183C 0%, #16264D 62%, #7013A0 100%);color:#fff;font-size:11.5px;padding:8px 0;height:var(--lumak-topbar-real);box-sizing:border-box;display:flex;align-items:center;position:relative;z-index:200;overflow:visible!important}
         .top-bar-content{display:flex;justify-content:space-between;align-items:center;min-height:18px;width:100%;flex-wrap:nowrap!important;white-space:nowrap!important;position:relative;overflow:visible;gap:20px}
         .top-bar-left,.top-bar-right{display:flex;align-items:center;flex-wrap:nowrap!important;white-space:nowrap!important;gap:0;overflow:visible}
         .top-bar-left span,.top-bar-right a,.top-bar-right .top-link,.top-bar-right .language-indicator,.top-bar-right .currency-selector{display:flex;align-items:center;gap:5px;color:rgba(255,255,255,0.95);font-weight:500;text-decoration:none;white-space:nowrap!important;font-size:11.5px}

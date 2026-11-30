@@ -903,6 +903,14 @@ unset($_SESSION['application_submitted']);
                     </div>
                 </div>
 
+                <div class="form-group" style="margin-bottom:16px;">
+                    <label class="form-label">Upload Bank Account Document (Passbook / Statement Verification) <span class="req">*</span></label>
+                    <input type="file" name="bank_document" class="form-input" accept=".pdf,.jpg,.jpeg,.png" required>
+                    <small style="color:#64748b; font-size:11.5px; display:block; margin-top:4px;">
+                        <i class="fas fa-info-circle"></i> Upload a clear copy/photo of your bank passbook first page, statement header, or bank confirmation letter (PDF/JPG/PNG) showing the account holder name and account number for payout verification.
+                    </small>
+                </div>
+
                 <div class="badge-info-box">
                     <i class="fas fa-info-circle" style="color:var(--cl-gold); margin-right:6px;"></i>
                     <strong>Transparent Financial Terms:</strong>

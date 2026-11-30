@@ -36,9 +36,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $oldSupplier = $supplierDAL->getById($supplierId);
         $oldStatus = $oldSupplier['status'] ?? '';
 
+        // Handle optional admin upload / replacement of supplier compliance documents
+        $docUpdates = [];
+        require_once __DIR__ . '/../controllers/SupplierAuthController.php';
+        if (!empty($_FILES['admin_nic_doc']['tmp_name']) && is_uploaded_file($_FILES['admin_nic_doc']['tmp_name'])) {
+            $upNic = handleSupplierFileUpload('admin_nic_doc', 'nic');
+            if ($upNic) $docUpdates['nic_doc_front'] = $upNic;
+        }
+        if (!empty($_FILES['admin_br_doc']['tmp_name']) && is_uploaded_file($_FILES['admin_br_doc']['tmp_name'])) {
+            $upBr = handleSupplierFileUpload('admin_br_doc', 'br');
+            if ($upBr) $docUpdates['br_certificate_path'] = $upBr;
+        }
+        if (!empty($_FILES['admin_bank_doc']['tmp_name']) && is_uploaded_file($_FILES['admin_bank_doc']['tmp_name'])) {
+            $upBank = handleSupplierFileUpload('admin_bank_doc', 'bank');
+            if ($upBank) $docUpdates['bank_document_path'] = $upBank;
+        }
+        if (!empty($docUpdates)) {
+            $supplierDAL->updateProfile($supplierId, $docUpdates);
+        }
+
         $ok = $supplierDAL->updateStatus($supplierId, $status, $notes, $commissionRate);
         if ($ok) {
             $message = "Supplier status updated to " . strtoupper(str_replace('_', ' ', $status));
+            if (!empty($docUpdates)) {
+                $message .= " (" . count($docUpdates) . " new compliance document(s) attached)";
+            }
             $messageType = 'success';
 
             // Send notification email to supplier on status change (approval, under_review, suspended, rejected)
@@ -318,9 +340,9 @@ $suppliers = $supplierDAL->getAll($statusFilter);
                                 <?php else: ?>
                                     <?php foreach ($suppliers as $s): ?>
                                         <?php
-                                        $nicDoc = $s['nic_doc_front'] ?? $s['nic_document_path'] ?? '';
-                                        $brDoc = $s['br_certificate_path'] ?? $s['br_certificate'] ?? '';
-                                        $bankDoc = $s['bank_document_path'] ?? $s['bank_document'] ?? '';
+                                        $nicDoc = ltrim(trim((string)($s['nic_doc_front'] ?? $s['nic_document_path'] ?? '')), '/');
+                                        $brDoc = ltrim(trim((string)($s['br_certificate_path'] ?? $s['br_certificate'] ?? '')), '/');
+                                        $bankDoc = ltrim(trim((string)($s['bank_document_path'] ?? $s['bank_document'] ?? '')), '/');
                                         $s['nic_doc_resolved'] = $nicDoc;
                                         $s['br_doc_resolved'] = $brDoc;
                                         $s['bank_doc_resolved'] = $bankDoc;
@@ -344,7 +366,7 @@ $suppliers = $supplierDAL->getAll($statusFilter);
                                                 <div style="display:flex; flex-direction:column; gap:4px; font-size:11.5px;">
                                                     <?php if (!empty($nicDoc)): ?>
                                                         <a href="<?php echo BASE_URL . $nicDoc; ?>" target="_blank" onclick="event.stopPropagation();" style="color:var(--admin-btn-color, #FE5627); text-decoration:none; font-weight:500;">
-                                                            <i class="fas fa-id-card"></i> NIC/Passport
+                                                            <i class="fas fa-id-card"></i> NIC / Passport
                                                         </a>
                                                     <?php else: ?>
                                                         <span style="color:#94a3b8;"><i class="fas fa-times-circle" style="font-size:10px;"></i> No NIC Doc</span>
@@ -357,12 +379,27 @@ $suppliers = $supplierDAL->getAll($statusFilter);
                                                     <?php else: ?>
                                                         <span style="color:#94a3b8; font-size:10.5px;">No BR</span>
                                                     <?php endif; ?>
+
+                                                    <?php if (!empty($bankDoc)): ?>
+                                                        <a href="<?php echo BASE_URL . $bankDoc; ?>" target="_blank" onclick="event.stopPropagation();" style="color:#16a34a; text-decoration:none; font-weight:600;">
+                                                            <i class="fas fa-university"></i> Bank Document
+                                                        </a>
+                                                    <?php else: ?>
+                                                        <span style="color:#ef4444; font-size:10.5px;"><i class="fas fa-exclamation-triangle" style="font-size:10px;"></i> No Bank Doc</span>
+                                                    <?php endif; ?>
                                                 </div>
                                             </td>
                                             <td style="padding:14px 18px;">
                                                 <div style="font-weight:500;"><?php echo htmlspecialchars($s['bank_name'] ?? 'Not set'); ?></div>
                                                 <div style="font-size:11.5px; color:#64748b; font-family:monospace;"><?php echo htmlspecialchars($s['bank_account_number'] ?? ''); ?></div>
                                                 <span style="font-size:11px; color:#94a3b8;"><?php echo htmlspecialchars($s['bank_account_holder'] ?? ''); ?></span>
+                                                <?php if (!empty($bankDoc)): ?>
+                                                    <div style="margin-top:3px;">
+                                                        <a href="<?php echo BASE_URL . $bankDoc; ?>" target="_blank" onclick="event.stopPropagation();" style="color:#16a34a; font-size:11px; text-decoration:none; font-weight:600; display:inline-flex; align-items:center; gap:4px;">
+                                                            <i class="fas fa-file-invoice-dollar"></i> View Doc
+                                                        </a>
+                                                    </div>
+                                                <?php endif; ?>
                                             </td>
                                             <td style="padding:14px 18px;">
                                                 <strong style="color:var(--admin-btn-color, #FE5627);"><?php echo number_format($s['custom_commission_rate'] ?? $s['commission_rate'] ?? 1.00, 2); ?>%</strong>
@@ -559,7 +596,7 @@ $suppliers = $supplierDAL->getAll($statusFilter);
                     <i class="fas fa-clipboard-check" style="color:var(--admin-btn-color, #FE5627);"></i> Admin Verification &amp; Settings Decision
                 </div>
 
-                <form method="POST" action="suppliers.php" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
+                <form method="POST" action="suppliers.php" enctype="multipart/form-data" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
                     <input type="hidden" name="action" value="update_status">
                     <input type="hidden" name="supplier_id" id="modalSupplierId">
 
@@ -595,6 +632,26 @@ $suppliers = $supplierDAL->getAll($statusFilter);
                             <label style="display:block; font-size:13px; font-weight:600; color:#334155; margin-bottom:6px;">Custom Commission Rate (%)</label>
                             <input type="number" step="0.01" min="0" max="100" name="commission_rate" id="modalCommission" required style="width:100%; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; box-sizing:border-box; font-size:13px; background:#fff;">
                             <span style="font-size:11px; color:#64748b;">Standard marketplace platform commission is initially 1.00%.</span>
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom:16px; background:#fff; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px;">
+                        <span style="font-size:12.5px; font-weight:600; color:#08183C; display:block; margin-bottom:8px;">
+                            <i class="fas fa-upload" style="color:var(--admin-btn-color, #FE5627);"></i> Upload / Replace Documents (Admin Override)
+                        </span>
+                        <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:12px;">
+                            <div>
+                                <label style="font-size:11px; color:#475569; display:block; margin-bottom:2px;">Upload NIC Document:</label>
+                                <input type="file" name="admin_nic_doc" accept=".pdf,.jpg,.jpeg,.png" style="font-size:11px; width:100%;">
+                            </div>
+                            <div>
+                                <label style="font-size:11px; color:#475569; display:block; margin-bottom:2px;">Upload BR Certificate:</label>
+                                <input type="file" name="admin_br_doc" accept=".pdf,.jpg,.jpeg,.png" style="font-size:11px; width:100%;">
+                            </div>
+                            <div>
+                                <label style="font-size:11px; color:#475569; display:block; margin-bottom:2px;">Upload Bank Document:</label>
+                                <input type="file" name="admin_bank_doc" accept=".pdf,.jpg,.jpeg,.png" style="font-size:11px; width:100%;">
+                            </div>
                         </div>
                     </div>
 
@@ -741,19 +798,21 @@ $suppliers = $supplierDAL->getAll($statusFilter);
         var sub = document.getElementById('docSub' + key);
         if (sub) sub.innerText = subText;
 
-        if (path) {
+        if (path && String(path).trim() !== '') {
+            var cleanPath = String(path).trim().replace(/^\/+/, '');
+            var fullUrl = (cleanPath.indexOf('http://') === 0 || cleanPath.indexOf('https://') === 0) ? cleanPath : (base + cleanPath);
             card.className = 'sup-doc-card has-doc';
-            var isPdf = path.toLowerCase().endsWith('.pdf');
+            var isPdf = cleanPath.toLowerCase().endsWith('.pdf');
             icon.className = 'sup-doc-icon ' + (isPdf ? 'pdf' : 'img');
             icon.innerHTML = '<i class="fas ' + (isPdf ? 'fa-file-pdf' : 'fa-file-image') + '"></i>';
             badge.innerHTML = '<span style="color:#15803d; font-weight:600;"><i class="fas fa-check-circle"></i> Document Uploaded (' + (isPdf ? 'PDF File' : 'Image File') + ')</span>';
-            action.innerHTML = '<a href="' + base + path + '" target="_blank" class="sup-doc-btn"><i class="fas fa-external-link-alt"></i> View &amp; Inspect Document</a>';
+            action.innerHTML = '<a href="' + fullUrl + '" target="_blank" class="sup-doc-btn"><i class="fas fa-external-link-alt"></i> View &amp; Inspect Document</a>';
         } else {
             card.className = 'sup-doc-card no-doc';
             icon.className = 'sup-doc-icon none';
             icon.innerHTML = '<i class="fas fa-times-circle"></i>';
             badge.innerHTML = '<span style="color:#94a3b8;"><i class="fas fa-ban"></i> No file chosen / Not uploaded</span>';
-            action.innerHTML = '<span style="font-size:11px; color:#94a3b8; font-style:italic;">No file submitted</span>';
+            action.innerHTML = '<span style="font-size:11px; color:#94a3b8; font-style:italic;">No file submitted yet</span>';
         }
     }
 
@@ -763,12 +822,14 @@ $suppliers = $supplierDAL->getAll($statusFilter);
         var badge = document.getElementById('docBadgeLogo');
         var action = document.getElementById('docActionLogo');
 
-        if (path) {
+        if (path && String(path).trim() !== '') {
+            var cleanPath = String(path).trim().replace(/^\/+/, '');
+            var fullUrl = (cleanPath.indexOf('http://') === 0 || cleanPath.indexOf('https://') === 0) ? cleanPath : (base + cleanPath);
             card.className = 'sup-doc-card has-doc';
             icon.className = 'sup-doc-icon img';
             icon.innerHTML = '<i class="fas fa-image"></i>';
             badge.innerHTML = '<span style="color:#15803d; font-weight:600;"><i class="fas fa-check-circle"></i> Logo Uploaded</span>';
-            action.innerHTML = '<div style="display:flex; align-items:center; gap:8px;"><img src="' + base + path + '" style="height:32px; width:auto; border-radius:4px; border:1px solid #e2e8f0; object-fit:contain;"><a href="' + base + path + '" target="_blank" class="sup-doc-btn" style="padding:6px 10px; font-size:11.5px;"><i class="fas fa-external-link-alt"></i> View Logo</a></div>';
+            action.innerHTML = '<div style="display:flex; align-items:center; gap:8px;"><img src="' + fullUrl + '" style="height:32px; width:auto; border-radius:4px; border:1px solid #e2e8f0; object-fit:contain;"><a href="' + fullUrl + '" target="_blank" class="sup-doc-btn" style="padding:6px 10px; font-size:11.5px;"><i class="fas fa-external-link-alt"></i> View Logo</a></div>';
         } else {
             card.className = 'sup-doc-card no-doc';
             icon.className = 'sup-doc-icon none';

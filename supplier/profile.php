@@ -137,17 +137,21 @@ $supplier = $supplierDAL->getById($supplierId);
             <i class="fas fa-file-shield" style="color:var(--cl-gold); margin-right:8px;"></i> 3. Verification Documents on File
         </h4>
 
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:24px;">
+        <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:16px; margin-bottom:24px;">
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px;">
                 <span style="font-size:12px; font-weight:600; color:#64748b;">NIC / Passport Document:</span>
                 <div style="margin-top:6px;">
                     <?php if (!empty($supplier['nic_doc_front'])): ?>
-                        <a href="<?php echo BASE_URL . $supplier['nic_doc_front']; ?>" onclick="showDocumentOverlay('NIC / Passport Document', '<?php echo BASE_URL . $supplier['nic_doc_front']; ?>', 'file'); return false;" style="color:var(--cl-gold); font-size:13.5px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
-                            <i class="fas fa-file-image" style="font-size:16px;"></i> View Uploaded NIC Document
+                        <a href="<?php echo BASE_URL . $supplier['nic_doc_front']; ?>" onclick="showDocumentOverlay('NIC / Passport Document', '<?php echo BASE_URL . $supplier['nic_doc_front']; ?>', 'file'); return false;" style="color:var(--cl-gold); font-size:13px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                            <i class="fas fa-file-image" style="font-size:15px;"></i> View NIC Document
                         </a>
                     <?php else: ?>
-                        <span style="font-size:13px; color:#94a3b8;">Not on file</span>
+                        <span style="font-size:12.5px; color:#94a3b8;"><i class="fas fa-times-circle"></i> Not on file</span>
                     <?php endif; ?>
+                </div>
+                <div style="margin-top:8px;">
+                    <label style="font-size:11px; color:#475569; display:block; margin-bottom:2px;">Update NIC Document:</label>
+                    <input type="file" name="nic_document" accept=".pdf,.jpg,.jpeg,.png" style="font-size:11px; width:100%;">
                 </div>
             </div>
 
@@ -157,14 +161,37 @@ $supplier = $supplierDAL->getById($supplierId);
                     <?php if (!empty($supplier['br_certificate']) || !empty($supplier['br_certificate_path'])): 
                         $brFile = !empty($supplier['br_certificate']) ? $supplier['br_certificate'] : $supplier['br_certificate_path'];
                     ?>
-                        <a href="<?php echo BASE_URL . $brFile; ?>" onclick="showDocumentOverlay('Business Registration (BR) Certificate', '<?php echo BASE_URL . $brFile; ?>', 'file'); return false;" style="color:var(--cl-gold); font-size:13.5px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
-                            <i class="fas fa-file-pdf" style="font-size:16px; color:#ef4444;"></i> View Uploaded BR Certificate
+                        <a href="<?php echo BASE_URL . $brFile; ?>" onclick="showDocumentOverlay('Business Registration (BR) Certificate', '<?php echo BASE_URL . $brFile; ?>', 'file'); return false;" style="color:var(--cl-gold); font-size:13px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                            <i class="fas fa-file-pdf" style="font-size:15px; color:#ef4444;"></i> View BR Certificate
                         </a>
                     <?php else: ?>
-                        <a href="#" onclick="showDocumentOverlay('Individual Exemption Notice', '', 'info', 'Individual / Agricultural Grower Account: Business Registration (BR) certificate is not required for individual cinnamon farmers and cottage producers.'); return false;" style="color:#0284c7; font-size:13px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                            <i class="fas fa-info-circle"></i> Individual (Not applicable)
+                        <a href="#" onclick="showDocumentOverlay('Individual Exemption Notice', '', 'info', 'Individual / Agricultural Grower Account: Business Registration (BR) certificate is not required for individual farmers and cottage producers.'); return false;" style="color:#0284c7; font-size:12.5px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
+                            <i class="fas fa-info-circle"></i> Individual (Exempt)
                         </a>
                     <?php endif; ?>
+                </div>
+                <div style="margin-top:8px;">
+                    <label style="font-size:11px; color:#475569; display:block; margin-bottom:2px;">Update BR Certificate:</label>
+                    <input type="file" name="br_document" accept=".pdf,.jpg,.jpeg,.png" style="font-size:11px; width:100%;">
+                </div>
+            </div>
+
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px;">
+                <span style="font-size:12px; font-weight:600; color:#64748b;">Bank Account Document:</span>
+                <div style="margin-top:6px;">
+                    <?php 
+                    $bankDoc = $supplier['bank_document_path'] ?? $supplier['bank_document'] ?? '';
+                    if (!empty($bankDoc)): ?>
+                        <a href="<?php echo BASE_URL . $bankDoc; ?>" onclick="showDocumentOverlay('Bank Account Document', '<?php echo BASE_URL . $bankDoc; ?>', 'file'); return false;" style="color:#16a34a; font-size:13px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                            <i class="fas fa-university" style="font-size:15px;"></i> View Passbook / Statement
+                        </a>
+                    <?php else: ?>
+                        <span style="font-size:12.5px; color:#ef4444; font-weight:500;"><i class="fas fa-exclamation-triangle"></i> Not uploaded yet</span>
+                    <?php endif; ?>
+                </div>
+                <div style="margin-top:8px;">
+                    <label style="font-size:11px; color:#475569; display:block; margin-bottom:2px;">Upload / Update Bank Document:</label>
+                    <input type="file" name="bank_document" accept=".pdf,.jpg,.jpeg,.png" style="font-size:11px; width:100%;">
                 </div>
             </div>
         </div>

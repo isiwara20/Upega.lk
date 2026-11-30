@@ -154,12 +154,31 @@ class InvoicePdfGenerator extends FPDF
             $this->MultiCell(120, 3.5, $this->encode($contact), 0, 'L');
         }
 
-        // Logo — right (matches HTML .logo on right side)
+        // Logo — right (matches HTML .logo on right side, properly fit and vertically centered)
         if (($this->settings['show_logo'] ?? '1') === '1') {
             $logoPath = lumak_invoice_logo_path();
             if ($logoPath) {
                 try {
-                    $this->Image($logoPath, 162, 8, 33);
+                    $imgInfo = @getimagesize($logoPath);
+                    $imgW = ($imgInfo && !empty($imgInfo[0])) ? (float)$imgInfo[0] : 1.0;
+                    $imgH = ($imgInfo && !empty($imgInfo[1])) ? (float)$imgInfo[1] : 1.0;
+                    $ratio = $imgW / $imgH;
+
+                    $maxW = 34.0;
+                    $maxH = 24.0;
+
+                    if ($ratio >= ($maxW / $maxH)) {
+                        $drawW = $maxW;
+                        $drawH = $drawW / $ratio;
+                    } else {
+                        $drawH = $maxH;
+                        $drawW = $drawH * $ratio;
+                    }
+
+                    $logoX = 210.0 - 15.0 - $drawW;
+                    $logoY = (32.0 - $drawH) / 2.0;
+
+                    $this->Image($logoPath, $logoX, $logoY, $drawW, $drawH);
                 } catch (\Throwable $e) {
                     // skip logo
                 }
@@ -229,8 +248,8 @@ class InvoicePdfGenerator extends FPDF
         $lines = array_filter([
             $order['email'] ?? '',
             $order['phone'] ?? '',
-            trim(($order['address_1'] ?? '') . ($order['address_2'] ? ', ' . $order['address_2'] : '')),
-            trim(($order['city'] ?? '') . ', ' . ($order['district'] ?? '')),
+            trim(($order['address_1'] ?? '') . (!empty($order['address_2']) ? ', ' . $order['address_2'] : '')),
+            trim(($order['city'] ?? '') . (!empty($order['district']) ? ', ' . $order['district'] : '')),
             $order['postal_code'] ?? '',
         ]);
         foreach ($lines as $line) {

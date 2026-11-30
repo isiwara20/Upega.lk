@@ -68,7 +68,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $newCode = str_pad((string)random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
         $adminDAL->setTwoFactorCode($adminId, $newCode, 10);
         admin_send_2fa_email($adminEmail, $adminName, $newCode);
-        $_SESSION['admin_2fa_dev_code'] = $newCode;
         $message = 'A new 6-digit security code has been dispatched to your email.';
     }
 }
@@ -84,8 +83,6 @@ if (count($emailParts) === 2) {
 } else {
     $maskedEmail = 'your email';
 }
-
-$devCode = $_SESSION['admin_2fa_dev_code'] ?? null;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -325,12 +322,6 @@ $devCode = $_SESSION['admin_2fa_dev_code'] ?? null;
                     <i class="fas fa-lock-open"></i> Verify &amp; Continue
                 </button>
             </form>
-
-            <?php if ($devCode): ?>
-            <div class="dev-badge">
-                <i class="fas fa-terminal"></i> <strong>Dev Mode (Localhost):</strong> Verification Code: <strong><?php echo htmlspecialchars($devCode); ?></strong>
-            </div>
-            <?php endif; ?>
 
             <div class="twofa-footer">
                 <form method="POST" style="margin:0;">

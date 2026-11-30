@@ -82,6 +82,8 @@ ul {
 
 /* ===== TOP BAR ===== */
 .top-bar-slot {
+    position: relative;
+    z-index: 200;
     height: var(--lumak-topbar-real, 38px);
     overflow: visible;
     transition: height 0.26s cubic-bezier(0.4, 0, 0.2, 1);
@@ -91,6 +93,7 @@ ul {
 #site-chrome.is-scrolled .top-bar-slot {
     height: 0;
     overflow: hidden;
+    z-index: auto;
 }
 
 #site-chrome.is-scrolled {
@@ -109,7 +112,7 @@ ul {
     display: flex;
     align-items: center;
     position: relative;
-    z-index: 30;
+    z-index: 200;
     overflow: visible !important;
 }
 

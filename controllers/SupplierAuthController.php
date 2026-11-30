@@ -19,9 +19,7 @@ if (!function_exists('handleSupplierFileUpload')) {
         }
 
         $allowed = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $mime = $finfo ? finfo_file($finfo, $file['tmp_name']) : '';
-        if ($finfo) finfo_close($finfo);
+        $mime = safe_file_mime_type($file['tmp_name'], $file['name'] ?? '');
 
         if (!in_array($mime, $allowed, true)) {
             return null;
@@ -134,11 +132,36 @@ class SupplierAuthController
             exit;
         }
 
+        // Validate mandatory documents
+        if (empty($_FILES['nic_document']['tmp_name']) && empty($_FILES['nic_doc_front']['tmp_name'])) {
+            $_SESSION['error'] = "Please upload your NIC / Passport verification document.";
+            header('Location: ' . BASE_URL . 'supplier/register.php');
+            exit;
+        }
+
+        if (empty($_FILES['bank_document']['tmp_name'])) {
+            $_SESSION['error'] = "Please upload your bank account verification document (statement / passbook).";
+            header('Location: ' . BASE_URL . 'supplier/register.php');
+            exit;
+        }
+
         // Upload documents
         $nicDoc = handleSupplierFileUpload('nic_document', 'nic') ?? handleSupplierFileUpload('nic_doc_front', 'nic_front');
         $brDoc = handleSupplierFileUpload('br_document', 'br') ?? handleSupplierFileUpload('br_certificate', 'br_cert');
         $bankDoc = handleSupplierFileUpload('bank_document', 'bank');
         $logo = handleSupplierFileUpload('logo', 'logo');
+
+        if (empty($nicDoc)) {
+            $_SESSION['error'] = "Failed to upload NIC / Passport document. Please ensure it is a valid PDF, JPG, or PNG (Max 10MB).";
+            header('Location: ' . BASE_URL . 'supplier/register.php');
+            exit;
+        }
+
+        if (empty($bankDoc)) {
+            $_SESSION['error'] = "Failed to upload bank account document. Please ensure it is a valid PDF, JPG, or PNG (Max 10MB).";
+            header('Location: ' . BASE_URL . 'supplier/register.php');
+            exit;
+        }
 
         $data = [
             'type' => $type,
@@ -311,6 +334,21 @@ class SupplierAuthController
             if ($logo) {
                 $updateData['logo'] = $logo;
             }
+        }
+
+        $bankDoc = handleSupplierFileUpload('bank_document', 'bank');
+        if ($bankDoc) {
+            $updateData['bank_document_path'] = $bankDoc;
+        }
+
+        $nicDoc = handleSupplierFileUpload('nic_document', 'nic') ?? handleSupplierFileUpload('nic_doc_front', 'nic_front');
+        if ($nicDoc) {
+            $updateData['nic_doc_front'] = $nicDoc;
+        }
+
+        $brDoc = handleSupplierFileUpload('br_document', 'br') ?? handleSupplierFileUpload('br_certificate', 'br_cert');
+        if ($brDoc) {
+            $updateData['br_certificate_path'] = $brDoc;
         }
 
         $this->supplierDAL->updateProfile($sid, $updateData);

@@ -84,17 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $messageType = 'error';
             } else {
                 $allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
-                $fileType = $_FILES['image']['type'];
-                if (function_exists('finfo_open')) {
-                    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-                    if ($finfo) {
-                        $detectedType = finfo_file($finfo, $_FILES['image']['tmp_name']);
-                        finfo_close($finfo);
-                        if ($detectedType) {
-                            $fileType = $detectedType;
-                        }
-                    }
-                }
+                $fileType = safe_file_mime_type($_FILES['image']['tmp_name'], $_FILES['image']['name'] ?? '');
                 $fileSize = $_FILES['image']['size'];
 
                 if (!in_array($fileType, $allowedTypes, true)) {

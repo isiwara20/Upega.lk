@@ -231,12 +231,19 @@ function lumak_invoice_hex_to_rgb(string $hex): array
 
 function lumak_invoice_logo_path(): ?string
 {
-    if (!function_exists('asset_image_rel')) {
-        require_once __DIR__ . '/../config/app.php';
+    // Must return a PNG file directly so FPDF can parse alpha transparency as an /SMask.
+    // WebP files would be converted to JPEG by FPDF, turning transparent backgrounds solid black.
+    $candidates = [
+        __DIR__ . '/../assets/images/logobottom.png',
+        __DIR__ . '/../assets/images/logo.png',
+    ];
+    foreach ($candidates as $candidate) {
+        $path = realpath($candidate);
+        if ($path && is_file($path)) {
+            return $path;
+        }
     }
-    $rel = asset_image_rel('assets/images/logobottom.png');
-    $path = realpath(__DIR__ . '/../' . $rel);
-    return ($path && is_file($path)) ? $path : null;
+    return null;
 }
 
 function lumak_invoice_logo_url(): string

@@ -22,9 +22,7 @@ function handleCourierReceiptUpload(string $field): ?string
     }
 
     $allowed = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
-    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-    $mime = $finfo ? finfo_file($finfo, $file['tmp_name']) : '';
-    if ($finfo) finfo_close($finfo);
+    $mime = safe_file_mime_type($file['tmp_name'], $file['name'] ?? '');
 
     if (!in_array($mime, $allowed, true)) {
         return null;

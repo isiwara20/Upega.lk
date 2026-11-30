@@ -56,7 +56,7 @@ function render_asset_image(string $relativePath, array $attrs = []): string
 
     $alt = htmlspecialchars($attrs['alt'] ?? '', ENT_QUOTES, 'UTF-8');
     $parts = [];
-    foreach (['class', 'loading', 'fetchpriority', 'decoding'] as $key) {
+    foreach (['class', 'loading', 'fetchpriority', 'decoding', 'style'] as $key) {
         if (!empty($attrs[$key])) {
             $parts[] = $key . '="' . htmlspecialchars((string)$attrs[$key], ENT_QUOTES, 'UTF-8') . '"';
         }
