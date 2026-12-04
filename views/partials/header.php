@@ -41,6 +41,10 @@ if ($currentNavScript === 'shop.php' || strpos($currentNavPath, '/shop.php') !==
     $activeNav = 'brands';
 } elseif ($currentNavScript === 'rfq.php' || strpos($currentNavPath, '/rfq.php') !== false) {
     $activeNav = 'rfq';
+} elseif ($currentNavScript === 'support-center.php' || strpos($currentNavPath, '/support-center.php') !== false) {
+    $activeNav = 'support-center';
+} elseif ($currentNavScript === 'source-by-category.php' || strpos($currentNavPath, '/source-by-category.php') !== false) {
+    $activeNav = 'source-by-category';
 } elseif ($currentNavScript === 'become-a-supplier.php' || strpos($currentNavPath, '/become-a-supplier.php') !== false || strpos($currentNavPath, '/supplier/register.php') !== false) {
     $activeNav = 'become-supplier';
 } elseif ($currentNavScript === 'track-order.php' || strpos($currentNavPath, '/track-order.php') !== false) {
@@ -207,9 +211,16 @@ if ($currentNavScript === 'shop.php' || strpos($currentNavPath, '/shop.php') !==
         }
         @media (max-width:768px){
             #site-chrome{--lumak-navbar-h:68px}
-            .search-desktop,.nav-actions{display:none!important}
-            .mobile-header-actions{display:flex!important}
+            .nav-content{flex-wrap:nowrap;gap:8px}
+            .nav-actions{display:none!important}
+            .search-desktop{display:flex!important;flex:1 1 auto;max-width:none;min-width:0;order:2}
+            .search-desktop input{font-size:12px;padding:8px 10px 8px 0}
+            .search-desktop .search-icon-inside{margin-right:6px;font-size:12px}
+            .search-desktop .search-input-wrap{padding-left:10px;min-width:0}
+            .search-desktop .search-btn{padding:8px 12px;font-size:13px}
+            .mobile-header-actions{display:flex!important;order:3;margin-left:0}
             .mobile-menu-btn{display:flex!important;align-items:center;justify-content:center}
+            .logo{order:1;flex-shrink:0}
             .logo img{height:58px!important;max-height:62px!important}
             .top-bar-left,.top-bar-hide-mobile{display:none!important}
             .top-bar-content{justify-content:stretch}
@@ -221,6 +232,10 @@ if ($currentNavScript === 'shop.php' || strpos($currentNavPath, '/shop.php') !==
         @media (max-width:480px){
             #site-chrome{--lumak-navbar-h:64px}
             .logo img{height:52px!important;max-height:56px!important}
+            .nav-content{gap:6px}
+            .search-desktop input{font-size:11px;padding:7px 8px 7px 0}
+            .search-desktop .search-btn{padding:7px 10px;font-size:12px}
+            .search-desktop .search-input-wrap{padding-left:8px}
         }
 
 <?php
@@ -609,13 +624,6 @@ if ($isCurrentHomePage):
 
         <!-- Mobile Menu Dropdown -->
         <div class="mobile-menu" id="mobileMenu">
-            <div class="mobile-search" style="position:relative;">
-                <div class="search-input-wrap">
-                    <i class="fas fa-search search-icon-inside"></i>
-                    <input type="text" id="mobileSearchInput" placeholder="Search products..." autocomplete="off" oninput="handleMobileSearch(this.value)" onkeypress="if(event.key==='Enter')submitMobileSearch()">
-                </div>
-                <div class="search-suggestions" id="mobileSearchSuggestions"></div>
-            </div>
             <div class="mobile-menu-links">
                 <?php if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] && (!isset($_SESSION['is_admin']) || !$_SESSION['is_admin'])): ?>
                 <a href="<?php echo BASE_URL; ?>my-orders.php" class="mobile-menu-item">
@@ -667,10 +675,18 @@ if ($isCurrentHomePage):
                         <i class="fas fa-question-circle" style="color:#FE5627;"></i>
                         <span>FAQ</span>
                     </a>
+                    <a href="<?php echo BASE_URL; ?>source-by-category.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'source-by-category' ? 'active' : ''; ?>">
+                        <i class="fas fa-th-large"></i>
+                        <span>Source by Category</span>
+                    </a>
+                    <a href="<?php echo BASE_URL; ?>support-center.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'support-center' ? 'active' : ''; ?>">
+                        <i class="fas fa-headset"></i>
+                        <span>Supporting Center</span>
+                    </a>
                     <?php if (function_exists('is_feature_rfq_enabled') ? is_feature_rfq_enabled() : true): ?>
                     <a href="<?php echo BASE_URL; ?>rfq.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'rfq' ? 'active' : ''; ?>">
                         <i class="fas fa-file-contract" style="color:#FE5627;"></i>
-                        <span>Wholesale RFQ</span>
+                        <span>Request for Quotation</span>
                     </a>
                     <?php endif; ?>
                     <?php if (function_exists('is_feature_become_supplier_enabled') ? is_feature_become_supplier_enabled() : true): ?>

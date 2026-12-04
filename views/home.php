@@ -14,12 +14,18 @@ require_once __DIR__ . '/../helpers/product-card.php';
 $banners = [];
 $categories = [];
 $featuredProducts = [];
+$categoryProductSections = [];
+$freeShippingProducts = [];
+$discountProducts = [];
+$comboPackProducts = [];
+$freeShippingThreshold = 2500;
 $testimonials = [];
 $megaDealsEnabled = true;
 
 try {
     $settingsDAL = new SiteSettingsDAL();
     $megaDealsEnabled = $settingsDAL->get('mega_deals_enabled', '1') === '1';
+    $freeShippingThreshold = (int)$settingsDAL->get('free_delivery_threshold', '2500');
 } catch (Exception $e) {}
 
 try {
@@ -82,7 +88,24 @@ if (!function_exists('resolve_category_icon')) {
 
 try {
     $productDAL = new ProductDAL();
-    $featuredProducts = $productDAL->getLatest(8);
+    $featuredProducts = $productDAL->getFeatured(8);
+    if (empty($featuredProducts)) {
+        $featuredProducts = $productDAL->getLatest(8);
+    }
+
+    foreach ($categories as $cat) {
+        $catProducts = $productDAL->getByCategory((int)$cat['id'], 8);
+        if (!empty($catProducts)) {
+            $categoryProductSections[] = [
+                'category' => $cat,
+                'products' => $catProducts,
+            ];
+        }
+    }
+
+    $freeShippingProducts = $productDAL->getFreeShippingEligible($freeShippingThreshold, 8);
+    $discountProducts = $productDAL->getDeepDiscounts(30, 8);
+    $comboPackProducts = $productDAL->getComboPacks(8);
 } catch (Exception $e) {}
 
 try {
@@ -515,6 +538,67 @@ try {
     background: linear-gradient(135deg, #FFF7EB 0%, #FFD9B3 100%);
     color: #FE5627;
     box-shadow: 0 4px 14px rgba(254, 86, 39, 0.18);
+}
+.home-section-icon.shipping {
+    background: linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%);
+    color: #16a34a;
+    box-shadow: 0 4px 14px rgba(22, 163, 74, 0.16);
+}
+.home-section-icon.discounts {
+    background: linear-gradient(135deg, #FEF2F2 0%, #FECACA 100%);
+    color: #dc2626;
+    box-shadow: 0 4px 14px rgba(220, 38, 38, 0.16);
+}
+.home-section-icon.combo {
+    background: linear-gradient(135deg, #EEF2FF 0%, #C7D2FE 100%);
+    color: #4f46e5;
+    box-shadow: 0 4px 14px rgba(79, 70, 229, 0.16);
+}
+.home-products + .home-products {
+    padding-top: 10px;
+}
+.home-section-jump {
+    padding: 18px 0 8px;
+    background: #fff;
+    position: relative;
+    border-bottom: 1px solid #f1f5f9;
+}
+.home-section-jump-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px 10px;
+    padding: 2px 0 6px;
+}
+.home-section-jump-item {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 14px;
+    border-radius: 999px;
+    text-decoration: none;
+    color: #08183C;
+    background: #FAF7FC;
+    border: 1px solid #EFE6F5;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+.home-section-jump-item:hover,
+.home-section-jump-item.is-active {
+    background: #FFF3ED;
+    border-color: rgba(254, 86, 39, 0.35);
+    color: #FE5627;
+}
+@media (max-width: 575px) {
+    .home-section-jump { padding: 12px 0 4px; }
+    .home-section-jump-item {
+        padding: 7px 12px;
+        font-size: 11px;
+    }
 }
 .home-section-title a { font-size: 13px; color: var(--blue-primary); text-decoration: none; font-weight: 600; display: flex; align-items: center; gap: 5px; }
 .home-section-title a:hover { color: var(--blue-mid); }
@@ -1436,10 +1520,137 @@ try {
         transition: none !important;
     }
 }
+.home-quick-actions {
+    position: absolute;
+    top: 14px;
+    left: 0;
+    right: 0;
+    z-index: 30;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    pointer-events: none;
+}
+.home-quick-actions .container {
+    pointer-events: none;
+}
+.home-quick-actions-inner {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+    padding: 8px 10px;
+    border-radius: 999px;
+    background: rgba(8, 24, 60, 0.42);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 8px 24px rgba(8, 24, 60, 0.18);
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 auto;
+}
+.home-quick-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 650;
+    letter-spacing: 0.01em;
+    transition: transform .2s, box-shadow .2s, filter .2s;
+    text-align: center;
+    white-space: nowrap;
+}
+.home-quick-action i { font-size: 11px; }
+.home-quick-action--source {
+    background: linear-gradient(135deg, #FE5627 0%, #7013A0 100%);
+    color: #fff;
+    box-shadow: 0 3px 10px rgba(254, 86, 39, 0.22);
+}
+.home-quick-action--support {
+    background: rgba(255, 255, 255, 0.94);
+    color: #08183C;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+}
+.home-quick-action--rfq {
+    background: #08183C;
+    color: #fff;
+    box-shadow: 0 3px 10px rgba(8, 24, 60, 0.2);
+}
+.home-quick-action:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.05);
+}
+@media (max-width: 768px) {
+    .home-quick-actions { top: 10px; }
+    .home-quick-actions-inner {
+        display: flex;
+        flex-wrap: nowrap;
+        width: calc(100% - 16px);
+        max-width: 100%;
+        justify-content: space-between;
+        gap: 5px;
+        padding: 5px 6px;
+        border-radius: 14px;
+    }
+    .home-quick-action {
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 28px;
+        padding: 5px 6px;
+        font-size: 9.5px;
+        gap: 3px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .home-quick-action span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .home-quick-action i { font-size: 9px; flex-shrink: 0; }
+}
+@media (max-width: 420px) {
+    .home-quick-actions-inner {
+        gap: 4px;
+        padding: 4px 5px;
+    }
+    .home-quick-action {
+        padding: 4px 4px;
+        font-size: 8.5px;
+        gap: 2px;
+    }
+    .home-quick-action i { font-size: 8px; }
+}
 </style>
 
 <!-- Banner Slider -->
 <section class="home-banner">
+    <div class="home-quick-actions" aria-label="Home quick actions">
+        <div class="container">
+            <div class="home-quick-actions-inner">
+                <a href="<?php echo BASE_URL; ?>source-by-category.php" class="home-quick-action home-quick-action--source">
+                    <i class="fas fa-th-large" aria-hidden="true"></i>
+                    <span>Source by Category</span>
+                </a>
+                <a href="<?php echo BASE_URL; ?>support-center.php" class="home-quick-action home-quick-action--support">
+                    <i class="fas fa-headset" aria-hidden="true"></i>
+                    <span>Supporting Center</span>
+                </a>
+                <a href="<?php echo BASE_URL; ?>rfq.php" class="home-quick-action home-quick-action--rfq">
+                    <i class="fas fa-file-contract" aria-hidden="true"></i>
+                    <span>Request for Quotation</span>
+                </a>
+            </div>
+        </div>
+    </div>
     <?php if (!empty($banners)): ?>
     <div class="banner-viewport">
     <div class="banner-slider" id="bannerSlider">
@@ -1677,97 +1888,102 @@ foreach ($categoryIconBarConfig as $cfg) {
 </section>
 <?php endif; ?>
 
-<!-- Popular Categories -->
-<section class="home-categories">
+<?php
+$homeHasProductCards = !empty($categoryProductSections) || !empty($featuredProducts) || !empty($freeShippingProducts) || !empty($discountProducts) || !empty($comboPackProducts);
+$homeJumpItems = [];
+foreach ($categoryProductSections as $section) {
+    $jumpCat = $section['category'];
+    $jumpSlug = preg_replace('/[^a-z0-9\-]+/i', '-', strtolower(trim((string)($jumpCat['slug'] ?? 'category')))) ?: 'category';
+    $homeJumpItems[] = [
+        'id' => 'home-cat-' . $jumpSlug,
+        'name' => $jumpCat['name'] ?? 'Products',
+        'short' => $jumpCat['name'] ?? 'Products',
+        'icon' => resolve_category_icon((string)($jumpCat['name'] ?? ''), (string)($jumpCat['slug'] ?? ''), $categoryIconBarConfig),
+    ];
+}
+if (!empty($featuredProducts)) {
+    $homeJumpItems[] = [
+        'id' => 'home-popular-picks',
+        'name' => 'Popular Picks',
+        'short' => 'Popular',
+        'icon' => 'fa-fire',
+    ];
+}
+if (!empty($freeShippingProducts)) {
+    $homeJumpItems[] = [
+        'id' => 'home-free-shipping',
+        'name' => 'Free Shipping',
+        'short' => 'Shipping',
+        'icon' => 'fa-shipping-fast',
+    ];
+}
+if (!empty($discountProducts)) {
+    $homeJumpItems[] = [
+        'id' => 'home-discounts',
+        'name' => 'Discounts',
+        'short' => 'Discounts',
+        'icon' => 'fa-percent',
+    ];
+}
+if (!empty($comboPackProducts)) {
+    $homeJumpItems[] = [
+        'id' => 'home-combo-packs',
+        'name' => 'Combo Packs',
+        'short' => 'Combos',
+        'icon' => 'fa-boxes',
+    ];
+}
+?>
+
+<?php if (!empty($homeJumpItems)): ?>
+<!-- Home section jump menu -->
+<nav class="home-section-jump" aria-label="Jump to product sections">
+    <div class="container">
+        <div class="home-section-jump-inner" id="homeSectionJump">
+            <?php foreach ($homeJumpItems as $jumpItem): ?>
+            <a href="#<?php echo htmlspecialchars($jumpItem['id']); ?>" class="home-section-jump-item" data-jump-target="<?php echo htmlspecialchars($jumpItem['id']); ?>">
+                <?php echo htmlspecialchars($jumpItem['name']); ?>
+            </a>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</nav>
+<?php endif; ?>
+
+<!-- All Items by Category -->
+<?php foreach ($categoryProductSections as $section):
+    $cat = $section['category'];
+    $sectionProducts = $section['products'];
+    $cardContext = ezymart_build_product_card_context($sectionProducts);
+    $catSlug = $cat['slug'] ?? '';
+    $sectionId = 'home-cat-' . (preg_replace('/[^a-z0-9\-]+/i', '-', strtolower(trim((string)$catSlug))) ?: 'category');
+    $sectionIcon = resolve_category_icon((string)($cat['name'] ?? ''), (string)$catSlug, $categoryIconBarConfig);
+?>
+<section class="home-products" id="<?php echo htmlspecialchars($sectionId); ?>">
     <div class="container">
         <div class="home-section-title anim-reveal">
             <span class="section-title-label">
-                <span class="home-section-icon collections" aria-hidden="true"><i class="fas fa-layer-group"></i></span>
-                Shop By Collection
+                <span class="home-section-icon collections" aria-hidden="true"><i class="fas <?php echo htmlspecialchars($sectionIcon); ?>"></i></span>
+                <?php echo htmlspecialchars($cat['name'] ?? 'Products'); ?>
             </span>
-            <a href="<?php echo BASE_URL; ?>shop.php">View All Categories <i class="fas fa-arrow-right"></i></a>
+            <a href="<?php echo BASE_URL; ?>shop.php?category=<?php echo htmlspecialchars($catSlug); ?>">View All <i class="fas fa-arrow-right"></i></a>
         </div>
-        <div class="categories-grid anim-reveal anim-stagger">
-            <?php if (!empty($categories)): ?>
-                <?php foreach (array_slice($categories, 0, 6) as $cat):
-                    $catIcon = resolve_category_icon($cat['name'] ?? '', $cat['slug'] ?? '', $categoryIconBarConfig);
-                ?>
-                <a href="<?php echo BASE_URL; ?>shop.php?category=<?php echo htmlspecialchars($cat['slug']); ?>" class="category-card">
-                    <?php if (!empty($cat['image'])): ?>
-                    <img src="<?php echo htmlspecialchars(media_image_url($cat['image'])); ?>" alt="<?php echo htmlspecialchars($cat['name']); ?>" class="category-card-image" loading="lazy">
-                    <?php else: ?>
-                    <div class="category-card-icon"><i class="fas <?php echo htmlspecialchars($catIcon); ?>"></i></div>
-                    <?php endif; ?>
-                    <div class="category-card-bottom">
-                        <div class="category-card-info">
-                            <span class="category-card-name"><?php echo htmlspecialchars($cat['name']); ?></span>
-                            <span class="category-card-link">Shop Now <i class="fas fa-arrow-right"></i></span>
-                        </div>
-                    </div>
-                </a>
-                <?php endforeach; ?>
-            <?php else: ?>
-                <a href="<?php echo BASE_URL; ?>shop.php?category=kitchen-items" class="category-card">
-                    <div class="category-card-icon"><i class="fas fa-utensils"></i></div>
-                    <div class="category-card-bottom">
-                        <div class="category-card-info">
-                            <span class="category-card-name">Kitchen Items</span>
-                            <span class="category-card-link">Shop Now <i class="fas fa-arrow-right"></i></span>
-                        </div>
-                    </div>
-                </a>
-                <a href="<?php echo BASE_URL; ?>shop.php?category=plasticware" class="category-card">
-                    <div class="category-card-icon"><i class="fas fa-cubes"></i></div>
-                    <div class="category-card-bottom">
-                        <div class="category-card-info">
-                            <span class="category-card-name">Plasticware</span>
-                            <span class="category-card-link">Shop Now <i class="fas fa-arrow-right"></i></span>
-                        </div>
-                    </div>
-                </a>
-                <a href="<?php echo BASE_URL; ?>shop.php?category=electrical-items" class="category-card">
-                    <div class="category-card-icon"><i class="fas fa-plug"></i></div>
-                    <div class="category-card-bottom">
-                        <div class="category-card-info">
-                            <span class="category-card-name">Electrical Items</span>
-                            <span class="category-card-link">Shop Now <i class="fas fa-arrow-right"></i></span>
-                        </div>
-                    </div>
-                </a>
-                <a href="<?php echo BASE_URL; ?>shop.php?category=toys-games" class="category-card">
-                    <div class="category-card-icon"><i class="fas fa-gamepad"></i></div>
-                    <div class="category-card-bottom">
-                        <div class="category-card-info">
-                            <span class="category-card-name">Toys &amp; Games</span>
-                            <span class="category-card-link">Shop Now <i class="fas fa-arrow-right"></i></span>
-                        </div>
-                    </div>
-                </a>
-                <a href="<?php echo BASE_URL; ?>shop.php?category=glassware" class="category-card">
-                    <div class="category-card-icon"><i class="fas fa-wine-glass-alt"></i></div>
-                    <div class="category-card-bottom">
-                        <div class="category-card-info">
-                            <span class="category-card-name">Glassware</span>
-                            <span class="category-card-link">Shop Now <i class="fas fa-arrow-right"></i></span>
-                        </div>
-                    </div>
-                </a>
-                <a href="<?php echo BASE_URL; ?>shop.php?category=ceramics" class="category-card">
-                    <div class="category-card-icon"><i class="fas fa-mug-hot"></i></div>
-                    <div class="category-card-bottom">
-                        <div class="category-card-info">
-                            <span class="category-card-name">Ceramics</span>
-                            <span class="category-card-link">Shop Now <i class="fas fa-arrow-right"></i></span>
-                        </div>
-                    </div>
-                </a>
-            <?php endif; ?>
+        <div class="products-grid anim-reveal anim-stagger">
+            <?php
+            foreach ($sectionProducts as $prod):
+                $cardBadge = null;
+                $cardShowCategory = false;
+                include __DIR__ . '/partials/product-card.php';
+            endforeach;
+            ?>
         </div>
     </div>
 </section>
+<?php endforeach; ?>
 
-<!-- Best Sellers -->
-<section class="home-products">
+<!-- Popular Picks -->
+<?php if (!empty($featuredProducts)): ?>
+<section class="home-products" id="home-popular-picks">
     <div class="container">
         <div class="home-section-title anim-reveal">
             <span class="section-title-label">
@@ -1781,15 +1997,139 @@ foreach ($categoryIconBarConfig as $cfg) {
             $cardContext = ezymart_build_product_card_context($featuredProducts);
             foreach ($featuredProducts as $prod):
                 $cardBadge = !empty($prod['featured']) ? 'bestseller' : null;
+                $cardShowCategory = false;
                 include __DIR__ . '/partials/product-card.php';
             endforeach;
             ?>
         </div>
-        <?php if (!empty($featuredProducts)): ?>
-        <?php require_once __DIR__ . '/partials/product-quick-view.php'; ?>
-        <?php endif; ?>
     </div>
 </section>
+<?php endif; ?>
+
+<!-- Free Shipping Items -->
+<?php if (!empty($freeShippingProducts)): ?>
+<section class="home-products" id="home-free-shipping">
+    <div class="container">
+        <div class="home-section-title anim-reveal">
+            <span class="section-title-label">
+                <span class="home-section-icon shipping" aria-hidden="true"><i class="fas fa-shipping-fast"></i></span>
+                Free Shipping
+            </span>
+            <a href="<?php echo BASE_URL; ?>shop.php?view=all-products">View All Products <i class="fas fa-arrow-right"></i></a>
+        </div>
+        <div class="products-grid anim-reveal anim-stagger">
+            <?php
+            $cardContext = ezymart_build_product_card_context($freeShippingProducts);
+            foreach ($freeShippingProducts as $prod):
+                $cardBadge = null;
+                $cardShowCategory = false;
+                include __DIR__ . '/partials/product-card.php';
+            endforeach;
+            ?>
+        </div>
+    </div>
+</section>
+<?php endif; ?>
+
+<!-- Discounts (>30% OFF) -->
+<?php if (!empty($discountProducts)): ?>
+<section class="home-products" id="home-discounts">
+    <div class="container">
+        <div class="home-section-title anim-reveal">
+            <span class="section-title-label">
+                <span class="home-section-icon discounts" aria-hidden="true"><i class="fas fa-percent"></i></span>
+                Discounts
+            </span>
+            <a href="<?php echo BASE_URL; ?>shop.php?view=all-products">View All Products <i class="fas fa-arrow-right"></i></a>
+        </div>
+        <div class="products-grid anim-reveal anim-stagger">
+            <?php
+            $cardContext = ezymart_build_product_card_context($discountProducts);
+            foreach ($discountProducts as $prod):
+                $cardBadge = 'hot-deal';
+                $cardShowCategory = false;
+                include __DIR__ . '/partials/product-card.php';
+            endforeach;
+            ?>
+        </div>
+    </div>
+</section>
+<?php endif; ?>
+
+<!-- Combo Packs -->
+<?php if (!empty($comboPackProducts)): ?>
+<section class="home-products" id="home-combo-packs">
+    <div class="container">
+        <div class="home-section-title anim-reveal">
+            <span class="section-title-label">
+                <span class="home-section-icon combo" aria-hidden="true"><i class="fas fa-boxes"></i></span>
+                Combo Packs
+            </span>
+            <a href="<?php echo BASE_URL; ?>shop.php?view=all-products">View All Products <i class="fas fa-arrow-right"></i></a>
+        </div>
+        <div class="products-grid anim-reveal anim-stagger">
+            <?php
+            $cardContext = ezymart_build_product_card_context($comboPackProducts);
+            foreach ($comboPackProducts as $prod):
+                $cardBadge = null;
+                $cardShowCategory = false;
+                include __DIR__ . '/partials/product-card.php';
+            endforeach;
+            ?>
+        </div>
+    </div>
+</section>
+<?php endif; ?>
+
+<?php if ($homeHasProductCards): ?>
+<?php require_once __DIR__ . '/partials/product-quick-view.php'; ?>
+<?php endif; ?>
+
+<?php if (!empty($homeJumpItems)): ?>
+<script>
+(function() {
+    var nav = document.getElementById('homeSectionJump');
+    if (!nav) return;
+    var links = Array.prototype.slice.call(nav.querySelectorAll('[data-jump-target]'));
+    var sections = links.map(function(link) {
+        return document.getElementById(link.getAttribute('data-jump-target'));
+    }).filter(Boolean);
+
+    function headerOffset() {
+        var chrome = document.getElementById('site-chrome');
+        return (chrome ? chrome.offsetHeight : 0) + 12;
+    }
+
+    links.forEach(function(link) {
+        link.addEventListener('click', function(e) {
+            var target = document.getElementById(link.getAttribute('data-jump-target'));
+            if (!target) return;
+            e.preventDefault();
+            var top = target.getBoundingClientRect().top + window.pageYOffset - headerOffset();
+            window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+            links.forEach(function(l) { l.classList.toggle('is-active', l === link); });
+            if (history.replaceState) {
+                history.replaceState(null, '', '#' + link.getAttribute('data-jump-target'));
+            }
+        });
+    });
+
+    function syncActive() {
+        var offset = headerOffset() + 24;
+        var current = sections[0] ? sections[0].id : null;
+        sections.forEach(function(sec) {
+            if (sec.getBoundingClientRect().top - offset <= 0) current = sec.id;
+        });
+        links.forEach(function(link) {
+            link.classList.toggle('is-active', link.getAttribute('data-jump-target') === current);
+        });
+    }
+    window.addEventListener('scroll', syncActive, { passive: true });
+    window.addEventListener('resize', syncActive);
+    syncActive();
+})();
+</script>
+<?php endif; ?>
 
 <!-- Shop Everything / Promo Banner -->
 <section class="skincare-split" aria-label="Shop all categories">

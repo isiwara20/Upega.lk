@@ -253,6 +253,15 @@ $productShareMessage = $product['name'] . ' — ' . $productSharePrice . ' ' . $
     margin-bottom: 8px;
     line-height: 1.35;
 }
+.product-title-top {
+    margin: 0 0 18px;
+}
+.product-title-top .product-category-badge {
+    margin-bottom: 8px;
+}
+.product-title-top .product-title {
+    margin-bottom: 0;
+}
 .product-author {
     color: #777;
     font-size: 14px;
@@ -868,8 +877,26 @@ $productShareMessage = $product['name'] . ' — ' . $productSharePrice . ' ' . $
 /* Responsive */
 @media (max-width: 992px) {
     .product-grid { grid-template-columns: 1fr; gap: 30px; }
-    .product-image-wrap { position: static; min-height: 300px; }
-    .product-image-section { position: static; }
+    .product-image-section { position: static; width: 100%; max-width: 100%; }
+    .product-image-wrap {
+        position: static;
+        width: 100%;
+        height: auto;
+        min-height: 420px;
+        aspect-ratio: 1 / 1;
+        padding: 18px;
+    }
+    .product-image-wrap img {
+        width: 100%;
+        height: 100%;
+        max-width: 100%;
+        max-height: none;
+        object-fit: contain;
+    }
+    .product-image-placeholder {
+        height: 100%;
+        min-height: 360px;
+    }
     .product-details-section { grid-template-columns: 1fr; }
     .product-sidebar { position: static; }
     .related-grid { grid-template-columns: repeat(2, 1fr); }
@@ -888,10 +915,22 @@ $productShareMessage = $product['name'] . ' — ' . $productSharePrice . ' ' . $
     .author-stats-col { display: contents; }
     .author-stat-item { flex-direction: row; align-items: center; text-align: left; }
 
-    /* Fix thumbnails overflow on mobile */
+    /* Larger product image on mobile */
+    .product-section { padding: 18px 0 50px; }
     .product-image-section { max-width: 100%; overflow: hidden; }
-    .product-image-wrap { min-height: 250px; }
-    .product-image-wrap img { max-height: 300px; }
+    .product-image-wrap {
+        height: auto;
+        min-height: 360px;
+        aspect-ratio: 1 / 1;
+        padding: 10px;
+        border-radius: 12px;
+    }
+    .product-image-wrap img {
+        width: 100%;
+        height: 100%;
+        max-height: none;
+        object-fit: contain;
+    }
     .product-thumbnails { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
     .thumb { width: 52px; height: 52px; min-width: 52px; }
 
@@ -948,9 +987,18 @@ $productShareMessage = $product['name'] . ' — ' . $productSharePrice . ' ' . $
     .product-price { font-size: 1.5rem; }
     .quantity-section { flex-direction: column; align-items: flex-start; }
 
-    /* Smaller thumbnails on very small screens */
-    .product-image-wrap img { max-height: 240px; }
-    .thumb { width: 44px; height: 44px; min-width: 44px; }
+    .product-image-wrap {
+        min-height: 320px;
+        aspect-ratio: 1 / 1;
+        padding: 8px;
+    }
+    .product-image-wrap img {
+        width: 100%;
+        height: 100%;
+        max-height: none;
+        object-fit: contain;
+    }
+    .thumb { width: 48px; height: 48px; min-width: 48px; }
     .product-thumbnails { gap: 6px; }
 }
 </style>
@@ -973,6 +1021,13 @@ $productShareMessage = $product['name'] . ' — ' . $productSharePrice . ' ' . $
 <!-- Product Section -->
 <section class="product-section">
     <div class="container">
+        <div class="product-title-top">
+            <?php if ($product['category_name']): ?>
+            <span class="product-category-badge"><?php echo htmlspecialchars($product['category_name']); ?></span>
+            <?php endif; ?>
+            <h1 class="product-title"><?php echo htmlspecialchars($product['name']); ?></h1>
+        </div>
+
         <!-- Product Main Grid -->
         <div class="product-grid">
             <!-- Product Image -->
@@ -1010,13 +1065,7 @@ $productShareMessage = $product['name'] . ' — ' . $productSharePrice . ' ' . $
 
             <!-- Product Info -->
             <div class="product-info">
-                <?php if ($product['category_name']): ?>
-                <span class="product-category-badge"><?php echo htmlspecialchars($product['category_name']); ?></span>
-                <?php endif; ?>
-                
-                <h1 class="product-title"><?php echo htmlspecialchars($product['name']); ?></h1>
-                
-                <div style="display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 12px; align-items:center;">
+                <div style="display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; align-items:center;">
                     <span style="display:inline-flex; align-items:center; gap:5px; background:#dcfce7; color:#15803d; font-size:12px; font-weight:600; padding:3px 10px; border-radius:20px;">
                         <i class="fas fa-check-circle"></i> Verified Sri Lankan Supplier
                     </span>

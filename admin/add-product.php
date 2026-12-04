@@ -20,6 +20,12 @@ $variationDAL = new ProductVariationDAL();
 try {
     $conn->exec("ALTER TABLE products ADD COLUMN cost_price DECIMAL(10,2) NULL AFTER original_price");
 } catch (Exception $e) {}
+try {
+    $conn->exec("ALTER TABLE products ADD COLUMN is_combo TINYINT(1) NOT NULL DEFAULT 0 AFTER featured");
+} catch (Exception $e) {}
+
+$defaultIsCombo = (isset($_GET['type']) && $_GET['type'] === 'combo') ? 1 : 0;
+$formIsComboContext = (bool)$defaultIsCombo;
 
 // Ensure upload directory exists
 $uploadDir = __DIR__ . '/../assets/uploads/products/';
@@ -45,6 +51,7 @@ if (isset($_GET['id'])) {
         header('Location: ' . BASE_URL . 'admin/products.php');
         exit;
     }
+    $formIsComboContext = !empty($editProduct['is_combo']);
 }
 
 // Handle form submission
@@ -61,6 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $author = trim($_POST['author'] ?? 'Upega.lk');
     $status = $_POST['status'] ?? 'active';
     $featured = isset($_POST['featured']) ? 1 : 0;
+    $isCombo = (isset($_POST['product_type']) && $_POST['product_type'] === 'combo') ? 1 : 0;
     $hasVariations = isset($_POST['has_variations']) ? 1 : 0;
     $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $name)));
     
@@ -157,13 +165,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $conn->prepare("UPDATE products SET 
                 category_id = :category_id, subcategory_id = :subcategory_id, name = :name, slug = :slug, description = :description, 
                 details = :details, price = :price, original_price = :original_price, cost_price = :cost_price, stock = :stock, 
-                image = :image, images = :images, author = :author, status = :status, featured = :featured, has_variations = :has_variations
+                image = :image, images = :images, author = :author, status = :status, featured = :featured, is_combo = :is_combo, has_variations = :has_variations
                 WHERE id = :id");
             $stmt->bindParam(':id', $editProduct['id'], PDO::PARAM_INT);
         } else {
             $stmt = $conn->prepare("INSERT INTO products 
-                (category_id, subcategory_id, name, slug, description, details, price, original_price, cost_price, stock, image, images, author, status, featured, has_variations) 
-                VALUES (:category_id, :subcategory_id, :name, :slug, :description, :details, :price, :original_price, :cost_price, :stock, :image, :images, :author, :status, :featured, :has_variations)");
+                (category_id, subcategory_id, name, slug, description, details, price, original_price, cost_price, stock, image, images, author, status, featured, is_combo, has_variations) 
+                VALUES (:category_id, :subcategory_id, :name, :slug, :description, :details, :price, :original_price, :cost_price, :stock, :image, :images, :author, :status, :featured, :is_combo, :has_variations)");
         }
         
         $stmt->bindParam(':category_id', $categoryId, PDO::PARAM_INT);
@@ -189,6 +197,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->bindParam(':author', $author);
         $stmt->bindParam(':status', $status);
         $stmt->bindParam(':featured', $featured, PDO::PARAM_INT);
+        $stmt->bindParam(':is_combo', $isCombo, PDO::PARAM_INT);
         $stmt->bindParam(':has_variations', $hasVariations, PDO::PARAM_INT);
         
         try {
@@ -212,7 +221,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
 
                 $_SESSION['admin_success'] = $isEdit ? 'Product updated successfully!' : 'Product created successfully!';
-                header('Location: ' . BASE_URL . 'admin/products.php');
+                $redirectTo = !empty($isCombo) ? 'admin/combo-packs.php' : 'admin/products.php';
+                header('Location: ' . BASE_URL . $redirectTo);
                 AsyncMailQueue::flushAfterRedirect();
                 exit;
             } else {
@@ -251,7 +261,13 @@ $adminName = $_SESSION['user_name'] ?? 'Admin';
     <link rel="apple-touch-icon" href="<?php echo BASE_URL; ?>assets/images/favicon.png">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo $isEdit ? 'Edit Product' : 'Add Product'; ?> - Admin | Upega.lk</title>
+    <title><?php
+        if ($formIsComboContext) {
+            echo $isEdit ? 'Edit Combo Pack' : 'Add Combo Pack';
+        } else {
+            echo $isEdit ? 'Edit Product' : 'Add Product';
+        }
+    ?> - Admin | Upega.lk</title>
     <link rel="stylesheet" href="<?php echo BASE_URL; ?>assets/css/admin.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -570,7 +586,13 @@ $adminName = $_SESSION['user_name'] ?? 'Admin';
 </head>
 <body>
     <div class="admin-layout">
-        <?php $currentPage = 'products'; include __DIR__ . '/partials/sidebar.php'; ?>
+        <?php
+        $currentPage = 'products';
+        if ($defaultIsCombo || (!empty($editProduct['is_combo']))) {
+            $currentPage = 'combo-packs';
+        }
+        include __DIR__ . '/partials/sidebar.php';
+        ?>
 
         <!-- Main Content -->
         <main class="main-content">
@@ -580,11 +602,16 @@ $adminName = $_SESSION['user_name'] ?? 'Admin';
             <div class="dashboard-content">
                 <div class="page-header">
                     <div>
+                        <?php if ($formIsComboContext): ?>
+                        <h1 class="page-title"><?php echo $isEdit ? 'Edit Combo Pack' : 'Add Combo Pack'; ?></h1>
+                        <p class="page-subtitle"><?php echo $isEdit ? 'Update combo pack information' : 'Create a new combo pack listing'; ?></p>
+                        <?php else: ?>
                         <h1 class="page-title"><?php echo $isEdit ? 'Edit Product' : 'Add New Product'; ?></h1>
                         <p class="page-subtitle"><?php echo $isEdit ? 'Update product information' : 'Create a new product listing'; ?></p>
+                        <?php endif; ?>
                     </div>
-                    <a href="<?php echo BASE_URL; ?>admin/products.php" class="btn-secondary">
-                        <i class="fas fa-arrow-left"></i> Back to Products
+                    <a href="<?php echo BASE_URL . ($formIsComboContext ? 'admin/combo-packs.php' : 'admin/products.php'); ?>" class="btn-secondary">
+                        <i class="fas fa-arrow-left"></i> Back to <?php echo $formIsComboContext ? 'Combo Packs' : 'Products'; ?>
                     </a>
                 </div>
 
@@ -742,6 +769,23 @@ $adminName = $_SESSION['user_name'] ?? 'Admin';
                                     </select>
                                 </div>
                                 
+                                <div class="form-group">
+                                    <label for="product_type">Product Type</label>
+                                    <?php
+                                    $selectedProductType = 'regular';
+                                    if ($isEdit) {
+                                        $selectedProductType = !empty($editProduct['is_combo']) ? 'combo' : 'regular';
+                                    } elseif ($defaultIsCombo) {
+                                        $selectedProductType = 'combo';
+                                    }
+                                    ?>
+                                    <select id="product_type" name="product_type" class="form-control">
+                                        <option value="regular" <?php echo $selectedProductType === 'regular' ? 'selected' : ''; ?>>Regular Item</option>
+                                        <option value="combo" <?php echo $selectedProductType === 'combo' ? 'selected' : ''; ?>>Combo Pack</option>
+                                    </select>
+                                    <small class="form-help">Combo packs appear in the Combo Packs section on the home page.</small>
+                                </div>
+
                                 <div class="form-group checkbox-group">
                                     <label class="checkbox-label">
                                         <input type="checkbox" name="featured" value="1" 
@@ -819,9 +863,16 @@ $adminName = $_SESSION['user_name'] ?? 'Admin';
 
                     <div class="form-actions-row">
                         <button type="submit" class="btn-primary btn-lg">
-                            <i class="fas fa-save"></i> <?php echo $isEdit ? 'Update Product' : 'Save Product'; ?>
+                            <i class="fas fa-save"></i>
+                            <?php
+                            if ($formIsComboContext) {
+                                echo $isEdit ? 'Update Combo Pack' : 'Save Combo Pack';
+                            } else {
+                                echo $isEdit ? 'Update Product' : 'Save Product';
+                            }
+                            ?>
                         </button>
-                        <a href="<?php echo BASE_URL; ?>admin/products.php" class="btn-secondary btn-lg">Cancel</a>
+                        <a href="<?php echo BASE_URL . ($formIsComboContext ? 'admin/combo-packs.php' : 'admin/products.php'); ?>" class="btn-secondary btn-lg">Cancel</a>
                     </div>
                 </form>
 

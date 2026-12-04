@@ -15,6 +15,10 @@ if (!isset($activeNav)) {
         $activeNav = 'faq';
     } elseif ($currentNavScript === 'rfq.php' || strpos($currentNavPath, '/rfq.php') !== false) {
         $activeNav = 'rfq';
+    } elseif ($currentNavScript === 'support-center.php' || strpos($currentNavPath, '/support-center.php') !== false) {
+        $activeNav = 'support-center';
+    } elseif ($currentNavScript === 'source-by-category.php' || strpos($currentNavPath, '/source-by-category.php') !== false) {
+        $activeNav = 'source-by-category';
     } elseif ($currentNavScript === 'become-a-supplier.php' || strpos($currentNavPath, '/become-a-supplier.php') !== false || strpos($currentNavPath, '/supplier/register.php') !== false) {
         $activeNav = 'become-supplier';
     } elseif ($currentNavScript === 'track-order.php' || strpos($currentNavPath, '/track-order.php') !== false) {

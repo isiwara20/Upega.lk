@@ -13,7 +13,7 @@ if (!function_exists('ezymart_product_card_metrics')) {
 
 $cardContext = $cardContext ?? ezymart_build_product_card_context([$prod]);
 $cardBadge = $cardBadge ?? null;
-$cardShowCategory = $cardShowCategory ?? true;
+$cardShowCategory = $cardShowCategory ?? false;
 $m = ezymart_product_card_metrics($prod, $cardContext);
 $productUrl = BASE_URL . 'product.php?slug=' . rawurlencode($prod['slug'] ?? '');
 $imageUrl = !empty($prod['image']) ? media_image_url($prod['image']) : '';
@@ -50,9 +50,6 @@ $imageUrl = !empty($prod['image']) ? media_image_url($prod['image']) : '';
             <span class="ez-product-card__badge ez-product-card__badge--bestseller">Bestseller</span>
             <?php elseif ($m['discountPct'] >= 5): ?>
             <span class="ez-product-card__badge ez-product-card__badge--discount"><?php echo $m['discountPct']; ?>% OFF</span>
-            <?php endif; ?>
-            <?php if ($m['freeShipping']): ?>
-            <span class="ez-product-card__badge ez-product-card__badge--shipping"><i class="fas fa-shipping-fast"></i> Free Shipping</span>
             <?php endif; ?>
         </div>
 
@@ -132,14 +129,18 @@ $imageUrl = !empty($prod['image']) ? media_image_url($prod['image']) : '';
             if ($m['stock'] <= 0) {
                 $stockLabel = 'Out of Stock';
                 $stockClass .= ' ez-product-card__stock--out';
-            } elseif ($m['stock'] <= 50) {
-                $stockLabel = 'Only ' . number_format($m['stock']) . ' Left';
             }
             ?>
             <span class="<?php echo $stockClass; ?><?php echo $stockLabel === '' ? ' is-empty' : ''; ?>">
                 <?php echo htmlspecialchars($stockLabel); ?>
             </span>
         </div>
+
+        <?php if ($m['freeShipping']): ?>
+        <span class="ez-product-card__shipping"><i class="fas fa-shipping-fast"></i> Free Shipping</span>
+        <?php else: ?>
+        <span class="ez-product-card__shipping is-empty" aria-hidden="true"></span>
+        <?php endif; ?>
 
         <div class="ez-product-card__actions">
             <?php if ($m['stock'] > 0 && !$m['hasVariations']): ?>

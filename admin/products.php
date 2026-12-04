@@ -1,6 +1,7 @@
 <?php
 /**
  * Admin Products Management
+ * Set $productListMode = 'combo' before including this file for Combo Packs.
  */
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
@@ -12,6 +13,15 @@ if (!isset($_SESSION['is_admin']) || $_SESSION['is_admin'] !== true) {
     header('Location: ' . BASE_URL . 'login.php');
     exit;
 }
+
+$productListMode = $productListMode ?? 'regular';
+$isComboList = ($productListMode === 'combo');
+$listPagePath = $isComboList ? 'admin/combo-packs.php' : 'admin/products.php';
+$listPageTitle = $isComboList ? 'Combo Packs' : 'Products';
+$listPageSubtitle = $isComboList ? 'Manage combo pack listings' : 'Manage your product listings';
+$addProductUrl = BASE_URL . 'admin/add-product.php' . ($isComboList ? '?type=combo' : '');
+$addProductLabel = $isComboList ? 'Add Combo Pack' : 'Add Product';
+$sidebarPage = $isComboList ? 'combo-packs' : 'products';
 
 // Initialize database
 $database = new Database();
@@ -55,6 +65,9 @@ try {
 } catch (Exception $e) {}
 try {
     $conn->exec("ALTER TABLE products ADD COLUMN cost_price DECIMAL(10,2) NULL AFTER original_price");
+} catch (Exception $e) {}
+try {
+    $conn->exec("ALTER TABLE products ADD COLUMN is_combo TINYINT(1) NOT NULL DEFAULT 0 AFTER featured");
 } catch (Exception $e) {}
 
 $message = '';
@@ -115,11 +128,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         exit;
     }
     if (class_exists('AsyncMailQueue')) {
-        header('Location: ' . BASE_URL . 'admin/products.php');
+        header('Location: ' . BASE_URL . $listPagePath);
         AsyncMailQueue::flushAfterRedirect();
         exit;
     }
-    header('Location: ' . BASE_URL . 'admin/products.php');
+    header('Location: ' . BASE_URL . $listPagePath);
     exit;
 }
 
@@ -148,7 +161,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $_SESSION['admin_error'] = 'Failed to delete product.';
     }
 
-    $redirectUrl = BASE_URL . 'admin/products.php';
+    $redirectUrl = BASE_URL . $listPagePath;
     $query = [];
     if (!empty($_GET['category'])) $query['category'] = (int)$_GET['category'];
     if (!empty($_GET['subcategory'])) $query['subcategory'] = (int)$_GET['subcategory'];
@@ -170,8 +183,8 @@ $sql = "SELECT p.*, c.name as category_name, s.name as subcategory_name
         FROM products p
         LEFT JOIN categories c ON p.category_id = c.id
         LEFT JOIN subcategories s ON p.subcategory_id = s.id
-        WHERE 1=1";
-$params = [];
+        WHERE COALESCE(p.is_combo, 0) = :is_combo";
+$params = [':is_combo' => $isComboList ? 1 : 0];
 
 if ($filterCategory > 0) {
     $sql .= " AND p.category_id = :category_id";
@@ -260,7 +273,7 @@ $adminName = $_SESSION['user_name'] ?? 'Admin';
 </head>
 <body>
     <div class="admin-layout">
-        <?php $currentPage = 'products'; include __DIR__ . '/partials/sidebar.php'; ?>
+        <?php $currentPage = $sidebarPage; include __DIR__ . '/partials/sidebar.php'; ?>
 
         <!-- Main Content -->
         <main class="main-content">
@@ -270,11 +283,11 @@ $adminName = $_SESSION['user_name'] ?? 'Admin';
             <div class="dashboard-content">
                 <div class="page-header">
                     <div>
-                        <h1 class="page-title">Products</h1>
-                        <p class="page-subtitle">Manage your product listings</p>
+                        <h1 class="page-title"><?php echo htmlspecialchars($listPageTitle); ?></h1>
+                        <p class="page-subtitle"><?php echo htmlspecialchars($listPageSubtitle); ?></p>
                     </div>
-                    <a href="<?php echo BASE_URL; ?>admin/add-product.php" class="btn-primary">
-                        <i class="fas fa-plus"></i> Add Product
+                    <a href="<?php echo htmlspecialchars($addProductUrl); ?>" class="btn-primary">
+                        <i class="fas fa-plus"></i> <?php echo htmlspecialchars($addProductLabel); ?>
                     </a>
                 </div>
 
@@ -313,7 +326,7 @@ $adminName = $_SESSION['user_name'] ?? 'Admin';
                         <div class="filter-actions">
                             <button type="submit" class="btn-filter"><i class="fas fa-filter"></i> Filter</button>
                             <?php if ($filterCategory || $filterSubcategory): ?>
-                            <a href="<?php echo BASE_URL; ?>admin/products.php" class="btn-filter-clear"><i class="fas fa-times"></i> Clear</a>
+                            <a href="<?php echo BASE_URL . $listPagePath; ?>" class="btn-filter-clear"><i class="fas fa-times"></i> Clear</a>
                             <?php endif; ?>
                         </div>
                     </form>
@@ -362,6 +375,9 @@ $adminName = $_SESSION['user_name'] ?? 'Admin';
                                     <strong><?php echo htmlspecialchars($prod['name']); ?></strong>
                                     <?php if ($prod['featured']): ?>
                                     <span class="badge-bestseller">Featured</span>
+                                    <?php endif; ?>
+                                    <?php if (!empty($prod['is_combo'])): ?>
+                                    <span class="badge-bestseller" style="background:#4f46e5;">Combo</span>
                                     <?php endif; ?>
                                 </td>
                                 <td><?php echo htmlspecialchars($prod['category_name'] ?? 'Uncategorized'); ?></td>
@@ -447,9 +463,9 @@ $adminName = $_SESSION['user_name'] ?? 'Admin';
             language: {
                 search: "Search:",
                 lengthMenu: "Show _MENU_ entries",
-                info: "Showing _START_ to _END_ of _TOTAL_ products",
+                info: "Showing _START_ to _END_ of _TOTAL_ <?php echo $isComboList ? 'combo packs' : 'products'; ?>",
                 paginate: { previous: "‹", next: "›" },
-                emptyTable: "No products found."
+                emptyTable: "<?php echo $isComboList ? 'No combo packs found.' : 'No products found.'; ?>"
             }
         });
     });
@@ -482,7 +498,7 @@ $adminName = $_SESSION['user_name'] ?? 'Admin';
 
     function updateSingleOrder(productId, newOrder) {
         var orders = JSON.stringify([{id: productId, order: parseInt(newOrder)}]);
-        fetch('<?php echo BASE_URL; ?>admin/products.php', {
+        fetch('<?php echo BASE_URL . $listPagePath; ?>', {
             method: 'POST',
             headers: {'Content-Type': 'application/x-www-form-urlencoded'},
             body: 'action=update_order&orders=' + encodeURIComponent(orders)
@@ -509,7 +525,7 @@ $adminName = $_SESSION['user_name'] ?? 'Admin';
     <?php unset($_SESSION['admin_success']); endif; ?>
 
     function updateStock(productId, newStock) {
-        fetch('<?php echo BASE_URL; ?>admin/products.php', {
+        fetch('<?php echo BASE_URL . $listPagePath; ?>', {
             method: 'POST',
             headers: {'Content-Type': 'application/x-www-form-urlencoded'},
             body: 'action=update_stock&product_id=' + productId + '&new_stock=' + newStock

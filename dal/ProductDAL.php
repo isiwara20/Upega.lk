@@ -18,6 +18,9 @@ class ProductDAL {
         try {
             $this->conn->exec("ALTER TABLE products ADD COLUMN cost_price DECIMAL(10,2) NULL AFTER original_price");
         } catch (\Exception $e) {}
+        try {
+            $this->conn->exec("ALTER TABLE products ADD COLUMN is_combo TINYINT(1) NOT NULL DEFAULT 0 AFTER featured");
+        } catch (\Exception $e) {}
     }
 
     public function getAll() {
@@ -56,9 +59,33 @@ class ProductDAL {
         return $stmt->fetch();
     }
 
-    public function getByCategory($categoryId) {
-        $stmt = $this->conn->prepare("SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id WHERE p.category_id = :category_id AND p.status = 'active' ORDER BY p.sort_order ASC, p.created_at DESC");
-        $stmt->execute([':category_id' => $categoryId]);
+    public function getByCategory($categoryId, $limit = null) {
+        $sql = "SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id WHERE p.category_id = :category_id AND p.status = 'active' ORDER BY p.sort_order ASC, p.created_at DESC";
+        if ($limit !== null) {
+            $sql .= " LIMIT :limit";
+        }
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bindValue(':category_id', $categoryId, PDO::PARAM_INT);
+        if ($limit !== null) {
+            $stmt->bindValue(':limit', (int)$limit, PDO::PARAM_INT);
+        }
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public function getFreeShippingEligible($threshold, $limit = 8) {
+        $threshold = (float)$threshold;
+        $sql = "SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'active'";
+        if ($threshold > 0) {
+            $sql .= " AND p.price >= :threshold";
+        }
+        $sql .= " ORDER BY p.sort_order ASC, p.created_at DESC LIMIT :limit";
+        $stmt = $this->conn->prepare($sql);
+        if ($threshold > 0) {
+            $stmt->bindValue(':threshold', $threshold);
+        }
+        $stmt->bindValue(':limit', (int)$limit, PDO::PARAM_INT);
+        $stmt->execute();
         return $stmt->fetchAll();
     }
 
@@ -78,6 +105,38 @@ class ProductDAL {
     public function getLatest($limit = 8) {
         $stmt = $this->conn->prepare("SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'active' ORDER BY p.sort_order ASC, p.created_at DESC LIMIT :limit");
         $stmt->bindParam(':limit', $limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public function getDeepDiscounts($minPercent = 30, $limit = 8) {
+        $minPercent = (float)$minPercent;
+        $sql = "SELECT p.*, c.name as category_name,
+                       ROUND(((p.original_price - p.price) / p.original_price) * 100) AS discount_percent
+                FROM " . $this->table . " p
+                LEFT JOIN categories c ON p.category_id = c.id
+                WHERE p.status = 'active'
+                  AND p.original_price IS NOT NULL
+                  AND p.original_price > 0
+                  AND p.original_price > p.price
+                  AND (((p.original_price - p.price) / p.original_price) * 100) > :min_percent
+                ORDER BY discount_percent DESC, p.sort_order ASC, p.created_at DESC
+                LIMIT :limit";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bindValue(':min_percent', $minPercent);
+        $stmt->bindValue(':limit', (int)$limit, PDO::PARAM_INT);
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public function getComboPacks($limit = 8) {
+        $sql = "SELECT p.*, c.name as category_name FROM " . $this->table . " p
+                LEFT JOIN categories c ON p.category_id = c.id
+                WHERE p.status = 'active' AND COALESCE(p.is_combo, 0) = 1
+                ORDER BY p.sort_order ASC, p.created_at DESC
+                LIMIT :limit";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bindValue(':limit', (int)$limit, PDO::PARAM_INT);
         $stmt->execute();
         return $stmt->fetchAll();
     }

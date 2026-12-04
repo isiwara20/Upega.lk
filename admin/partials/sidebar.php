@@ -101,6 +101,9 @@
                     <a href="<?php echo BASE_URL; ?>admin/products.php" class="nav-item <?php echo ($currentPage ?? '') === 'products' ? 'active' : ''; ?>">
                         <i class="fas fa-box"></i><span>Products</span>
                     </a>
+                    <a href="<?php echo BASE_URL; ?>admin/combo-packs.php" class="nav-item <?php echo ($currentPage ?? '') === 'combo-packs' ? 'active' : ''; ?>">
+                        <i class="fas fa-boxes"></i><span>Combo Packs</span>
+                    </a>
                     <?php endif; ?>
                     <?php if ($canOrders): ?>
                     <a href="<?php echo BASE_URL; ?>admin/orders.php" class="nav-item <?php echo ($currentPage ?? '') === 'orders' ? 'active' : ''; ?>">
