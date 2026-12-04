@@ -211,16 +211,17 @@ if ($currentNavScript === 'shop.php' || strpos($currentNavPath, '/shop.php') !==
         }
         @media (max-width:768px){
             #site-chrome{--lumak-navbar-h:68px}
-            .nav-content{flex-wrap:nowrap;gap:8px}
+            .nav-content{flex-wrap:nowrap;gap:8px;min-width:0}
             .nav-actions{display:none!important}
-            .search-desktop{display:flex!important;flex:1 1 auto;max-width:none;min-width:0;order:2}
-            .search-desktop input{font-size:12px;padding:8px 10px 8px 0}
-            .search-desktop .search-icon-inside{margin-right:6px;font-size:12px}
-            .search-desktop .search-input-wrap{padding-left:10px;min-width:0}
-            .search-desktop .search-btn{padding:8px 12px;font-size:13px}
-            .mobile-header-actions{display:flex!important;order:3;margin-left:0}
+            .search-desktop{display:flex!important;flex:1 1 0;max-width:none;min-width:0;order:2;overflow:hidden;align-items:stretch}
+            .search-desktop:focus-within{overflow:visible}
+            .search-desktop .search-input-wrap{flex:1 1 0;min-width:0;max-width:100%;padding-left:8px;overflow:hidden}
+            .search-desktop .search-icon-inside{display:none}
+            .search-desktop input{flex:1 1 auto;min-width:0;width:100%;max-width:100%;font-size:16px;padding:8px 8px 8px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;-webkit-appearance:none;appearance:none}
+            .search-desktop .search-btn{flex:0 0 auto;padding:0 11px;font-size:13px;min-width:40px}
+            .mobile-header-actions{display:flex!important;order:3;margin-left:0;flex-shrink:0}
             .mobile-menu-btn{display:flex!important;align-items:center;justify-content:center}
-            .logo{order:1;flex-shrink:0}
+            .logo{order:1;flex-shrink:0;max-width:34%}
             .logo img{height:58px!important;max-height:62px!important}
             .top-bar-left,.top-bar-hide-mobile{display:none!important}
             .top-bar-content{justify-content:stretch}
@@ -231,10 +232,11 @@ if ($currentNavScript === 'shop.php' || strpos($currentNavPath, '/shop.php') !==
         }
         @media (max-width:480px){
             #site-chrome{--lumak-navbar-h:64px}
-            .logo img{height:52px!important;max-height:56px!important}
-            .nav-content{gap:6px}
-            .search-desktop input{font-size:11px;padding:7px 8px 7px 0}
-            .search-desktop .search-btn{padding:7px 10px;font-size:12px}
+            .logo{max-width:30%}
+            .logo img{height:48px!important;max-height:52px!important}
+            .nav-content{gap:5px}
+            .search-desktop input{font-size:16px;padding:7px 6px 7px 0}
+            .search-desktop .search-btn{padding:0 10px;min-width:36px;font-size:12px}
             .search-desktop .search-input-wrap{padding-left:8px}
         }
 
@@ -545,7 +547,7 @@ if ($isCurrentHomePage):
             <div class="search-bar search-desktop">
                 <div class="search-input-wrap">
                     <i class="fas fa-search search-icon-inside"></i>
-                    <input type="text" id="headerSearchInput" placeholder="Search products, brands, categories..." autocomplete="off" oninput="handleSearch(this.value)" onkeypress="if(event.key==='Enter')submitSearch()">
+                    <input type="text" id="headerSearchInput" placeholder="Search products..." data-placeholder-desktop="Search products, brands, categories..." data-placeholder-mobile="Search products..." autocomplete="off" oninput="handleSearch(this.value)" onkeypress="if(event.key==='Enter')submitSearch()">
                 </div>
                 <button class="search-btn" onclick="submitSearch()">
                     <i class="fas fa-search"></i>
@@ -765,6 +767,23 @@ if ($isCurrentHomePage):
             dropdown.classList.remove('show');
         }
     });
+
+    // ---- Search placeholder by viewport (prevents overflow on iPhone) ----
+    (function syncHeaderSearchPlaceholder() {
+        var input = document.getElementById('headerSearchInput');
+        if (!input) return;
+        function applyPlaceholder() {
+            var mobile = window.matchMedia('(max-width: 768px)').matches;
+            var next = mobile
+                ? (input.getAttribute('data-placeholder-mobile') || 'Search products...')
+                : (input.getAttribute('data-placeholder-desktop') || 'Search products, brands, categories...');
+            if (input.getAttribute('placeholder') !== next) {
+                input.setAttribute('placeholder', next);
+            }
+        }
+        applyPlaceholder();
+        window.addEventListener('resize', applyPlaceholder);
+    })();
 
     // ---- Search Functionality ----
     var searchTimer = null;

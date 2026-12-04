@@ -3038,39 +3038,60 @@ body.mobile-cat-open {
     .nav-content {
         flex-wrap: nowrap;
         gap: 8px;
+        min-width: 0;
     }
 
     .logo {
         order: 1;
         flex-shrink: 0;
+        max-width: 34%;
     }
 
     .search-desktop {
         display: flex;
         order: 2;
-        flex: 1 1 auto;
+        flex: 1 1 0;
         max-width: none;
         min-width: 0;
+        overflow: hidden;
+        align-items: stretch;
+    }
+
+    .search-desktop:focus-within {
+        overflow: visible;
     }
 
     .search-desktop .search-input-wrap {
-        padding-left: 10px;
+        flex: 1 1 0;
         min-width: 0;
+        max-width: 100%;
+        padding-left: 8px;
+        overflow: hidden;
     }
 
     .search-desktop .search-icon-inside {
-        margin-right: 6px;
-        font-size: 12px;
+        display: none;
     }
 
     .search-desktop input {
-        font-size: 12px;
-        padding: 8px 10px 8px 0;
+        flex: 1 1 auto;
+        min-width: 0;
+        width: 100%;
+        max-width: 100%;
+        font-size: 16px;
+        padding: 8px 8px 8px 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        -webkit-appearance: none;
+        appearance: none;
     }
 
     .search-desktop .search-btn {
-        padding: 8px 12px;
+        flex: 0 0 auto;
+        padding: 0 11px;
         font-size: 13px;
+        min-width: 40px;
     }
 
     .nav-actions {
@@ -3409,17 +3430,25 @@ body.mobile-cat-open {
         max-height: 56px !important;
     }
     .nav-content {
-        gap: 6px;
+        gap: 5px;
+    }
+    .logo {
+        max-width: 30%;
+    }
+    .logo img {
+        height: 48px !important;
+        max-height: 52px !important;
     }
     .search-desktop .search-input-wrap {
         padding-left: 8px;
     }
     .search-desktop input {
-        font-size: 11px;
-        padding: 7px 8px 7px 0;
+        font-size: 16px;
+        padding: 7px 6px 7px 0;
     }
     .search-desktop .search-btn {
-        padding: 7px 10px;
+        padding: 0 10px;
+        min-width: 36px;
         font-size: 12px;
     }
     .footer-top {
