@@ -417,7 +417,7 @@ if ($isCurrentHomePage):
             </div>
             <div class="preloader-brand">
                 <span class="preloader-brand-title"><?php echo htmlspecialchars(strtoupper(store_display_name())); ?></span>
-                <span class="preloader-brand-tagline">SHOP. SAVE. SMILE. &bull; SRI LANKA'S SUPER CENTER</span>
+                <span class="preloader-brand-tagline">SHOP. SAVE. SMILE.</span>
             </div>
             <div class="preloader-progress-track">
                 <div class="preloader-progress-bar"></div>

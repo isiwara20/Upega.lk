@@ -1535,39 +1535,45 @@ try {
     pointer-events: none;
 }
 .home-quick-actions-inner {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
     gap: 8px;
     pointer-events: auto;
     padding: 8px 10px;
-    border-radius: 999px;
+    border-radius: 18px;
     background: rgba(8, 24, 60, 0.42);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     box-shadow: 0 8px 24px rgba(8, 24, 60, 0.18);
-    width: fit-content;
+    width: min(720px, calc(100% - 24px));
     max-width: 100%;
     margin: 0 auto;
+    box-sizing: border-box;
 }
 .home-quick-action {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-height: 32px;
-    padding: 6px 13px;
-    border-radius: 999px;
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: 12px;
     text-decoration: none;
     font-size: 12px;
     font-weight: 650;
     letter-spacing: 0.01em;
     transition: transform .2s, box-shadow .2s, filter .2s;
     text-align: center;
+    box-sizing: border-box;
+}
+.home-quick-action span {
+    display: block;
+    line-height: 1.25;
     white-space: nowrap;
 }
-.home-quick-action i { font-size: 11px; }
+.home-quick-action i { font-size: 11px; flex-shrink: 0; }
 .home-quick-action--source {
     background: linear-gradient(135deg, #FE5627 0%, #7013A0 100%);
     color: #fff;
@@ -1590,44 +1596,42 @@ try {
 @media (max-width: 768px) {
     .home-quick-actions { top: 10px; }
     .home-quick-actions-inner {
-        display: flex;
-        flex-wrap: nowrap;
         width: calc(100% - 16px);
-        max-width: 100%;
-        justify-content: space-between;
-        gap: 5px;
-        padding: 5px 6px;
+        gap: 6px;
+        padding: 6px;
         border-radius: 14px;
     }
     .home-quick-action {
-        flex: 1 1 0;
-        min-width: 0;
-        min-height: 28px;
-        padding: 5px 6px;
-        font-size: 9.5px;
-        gap: 3px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        flex-direction: column;
+        min-height: 52px;
+        padding: 7px 6px;
+        font-size: 10.5px;
+        gap: 4px;
+        border-radius: 10px;
     }
     .home-quick-action span {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        white-space: normal;
+        overflow: visible;
+        text-overflow: unset;
+        overflow-wrap: break-word;
+        word-break: normal;
+        hyphens: none;
+        max-width: 100%;
     }
-    .home-quick-action i { font-size: 9px; flex-shrink: 0; }
+    .home-quick-action i { font-size: 11px; }
 }
 @media (max-width: 420px) {
     .home-quick-actions-inner {
-        gap: 4px;
-        padding: 4px 5px;
+        gap: 5px;
+        padding: 5px;
     }
     .home-quick-action {
-        padding: 4px 4px;
-        font-size: 8.5px;
-        gap: 2px;
+        min-height: 54px;
+        padding: 6px 4px;
+        font-size: 9.5px;
+        gap: 3px;
     }
-    .home-quick-action i { font-size: 8px; }
+    .home-quick-action i { font-size: 10px; }
 }
 </style>
 
