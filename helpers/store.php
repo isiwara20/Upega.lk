@@ -36,7 +36,11 @@ function store_display_name(): string
 
 function store_tagline(): string
 {
-    return store_setting('store_tagline', defined('STORE_TAGLINE') ? STORE_TAGLINE : 'Your Trusted Online Shopping Destination');
+    $defaultTagline = defined('STORE_TAGLINE') ? STORE_TAGLINE : 'Shop. Save. Smile.';
+    $value = store_setting('store_tagline', $defaultTagline);
+    $cleaned = trim((string)preg_replace('/\s*(?:[•·ò\-|]\s*)?Sri\s+Lanka[\'’`]?s\s+Super\s+Center\b/iu', '', $value));
+    $cleaned = trim($cleaned, " \t\n\r\0\x0B•·-");
+    return $cleaned !== '' ? $cleaned : $defaultTagline;
 }
 
 function store_phone(): string

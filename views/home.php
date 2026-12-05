@@ -86,6 +86,14 @@ if (!function_exists('resolve_category_icon')) {
     }
 }
 
+$homeActiveCatSlug = trim((string)($_GET['hf_cat'] ?? ''));
+$homeActiveFilter = trim((string)($_GET['hf_tab'] ?? 'all'));
+if (!in_array($homeActiveFilter, ['all', 'popular', 'new-arrivals'], true)) {
+    $homeActiveFilter = 'all';
+}
+$homeActivePage = max(1, (int)($_GET['hf_page'] ?? 1));
+$homeBaseRandomSeed = random_int(1, 2147483647);
+
 try {
     $productDAL = new ProductDAL();
     $featuredProducts = $productDAL->getFeatured(8);
@@ -94,17 +102,45 @@ try {
     }
 
     foreach ($categories as $cat) {
-        $catProducts = $productDAL->getByCategory((int)$cat['id'], 8);
-        if (!empty($catProducts)) {
+        $catId = (int)$cat['id'];
+        $catSlug = (string)($cat['slug'] ?? '');
+        $isSelectedHomeCat = ($homeActiveCatSlug !== '' && $catSlug === $homeActiveCatSlug);
+        $catRandomSeed = (($homeBaseRandomSeed + ($catId * 7919)) % 2147483646) + 1;
+
+        $sectionFilter = $isSelectedHomeCat ? $homeActiveFilter : 'all';
+        $sectionPerPage = $isSelectedHomeCat ? 12 : 8;
+        $sectionPage = $isSelectedHomeCat ? $homeActivePage : 1;
+        $sectionTotal = $productDAL->countFilteredByCategory($catId, $sectionFilter, null);
+        $sectionTotalPages = max(1, (int)ceil($sectionTotal / $sectionPerPage));
+        if ($sectionPage > $sectionTotalPages) {
+            $sectionPage = $sectionTotalPages;
+        }
+        $sectionOffset = ($sectionPage - 1) * $sectionPerPage;
+        $sectionSeed = ($sectionFilter === 'all') ? $catRandomSeed : null;
+        $catProducts = $productDAL->getFilteredByCategory($catId, $sectionFilter, null, $sectionPerPage, $sectionOffset, $sectionSeed);
+
+        $allCountInCat = ($sectionFilter === 'all')
+            ? $sectionTotal
+            : $productDAL->countFilteredByCategory($catId, 'all', null);
+
+        if ($allCountInCat > 0 || $isSelectedHomeCat) {
             $categoryProductSections[] = [
                 'category' => $cat,
                 'products' => $catProducts,
+                'filter' => $sectionFilter,
+                'expanded' => $isSelectedHomeCat,
+                'page' => $sectionPage,
+                'per_page' => $sectionPerPage,
+                'total' => $sectionTotal,
+                'total_all' => $allCountInCat,
+                'total_pages' => $sectionTotalPages,
+                'rand_seed' => $catRandomSeed,
             ];
         }
     }
 
     $freeShippingProducts = $productDAL->getFreeShippingEligible($freeShippingThreshold, 8);
-    $discountProducts = $productDAL->getDeepDiscounts(30, 8);
+    $discountProducts = $productDAL->getDeepDiscounts(0, 8);
     $comboPackProducts = $productDAL->getComboPacks(8);
 } catch (Exception $e) {}
 
@@ -585,18 +621,165 @@ try {
     font-weight: 700;
     line-height: 1.2;
     white-space: nowrap;
-    transition: background 0.2s, border-color 0.2s, color 0.2s;
-}
-.home-section-jump-item:hover,
-.home-section-jump-item.is-active {
-    background: #FFF3ED;
-    border-color: rgba(254, 86, 39, 0.35);
-    color: #FE5627;
 }
 @media (max-width: 575px) {
     .home-section-jump { padding: 12px 0 4px; }
     .home-section-jump-item {
         padding: 7px 12px;
+        font-size: 11px;
+    }
+}
+/* Per-category All / Popular Picks / New Arrivals filter pills */
+.home-cat-filter-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: -10px 0 20px;
+    flex-wrap: wrap;
+}
+.home-cat-filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding: 2px 0;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+}
+.home-cat-filter-bar::-webkit-scrollbar {
+    display: none;
+}
+.home-cat-filter-pill {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1.5px solid transparent;
+    background: #F4F5F7;
+    color: #1E293B;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+.home-cat-filter-pill:hover {
+    background: #FAF7FC;
+    border-color: #DFD2EA;
+    color: #08183C;
+}
+.home-cat-filter-pill.is-active {
+    background: #FFFFFF;
+    border-color: #08183C;
+    color: #08183C;
+    font-weight: 700;
+    box-shadow: 0 2px 8px rgba(8, 24, 60, 0.08);
+}
+.home-cat-filter-pill .pill-icon {
+    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.home-cat-filter-pill[data-filter="all"] .pill-icon { color: #FE5627; }
+.home-cat-filter-pill[data-filter="popular"] .pill-icon { color: #FF9D04; }
+.home-cat-filter-pill[data-filter="new-arrivals"] .pill-icon { color: #7013A0; }
+.home-cat-filter-status {
+    font-size: 12px;
+    color: #64748B;
+    font-weight: 500;
+    white-space: nowrap;
+}
+.home-cat-grid-wrap {
+    transition: opacity 0.18s ease;
+}
+.home-cat-grid-wrap.is-loading {
+    opacity: 0.55;
+    pointer-events: none;
+}
+.home-cat-empty {
+    grid-column: 1 / -1;
+    background: #FAF7FC;
+    border: 1px dashed #DFD2EA;
+    border-radius: 14px;
+    padding: 28px 20px;
+    text-align: center;
+    color: #475569;
+}
+.home-cat-empty p {
+    margin: 0 0 12px;
+    font-size: 13.5px;
+}
+.home-cat-empty-btn {
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1px solid #08183C;
+    background: #fff;
+    color: #08183C;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.home-cat-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 22px;
+    flex-wrap: wrap;
+}
+.home-cat-page-btn {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid #E2E8F0;
+    background: #FFFFFF;
+    color: #08183C;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.18s ease;
+}
+.home-cat-page-btn:hover:not(:disabled) {
+    border-color: #FE5627;
+    color: #FE5627;
+}
+.home-cat-page-btn.is-active {
+    background: #08183C;
+    border-color: #08183C;
+    color: #FFFFFF;
+}
+.home-cat-page-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+@media (max-width: 768px) {
+    .home-cat-filter-row {
+        margin: -8px 0 16px;
+        gap: 8px;
+    }
+    .home-cat-filter-bar {
+        gap: 8px;
+        width: 100%;
+    }
+    .home-cat-filter-pill {
+        padding: 7px 14px;
+        font-size: 12.5px;
+    }
+    .home-cat-filter-status {
         font-size: 11px;
     }
 }
@@ -1894,49 +2077,26 @@ foreach ($categoryIconBarConfig as $cfg) {
 
 <?php
 $homeHasProductCards = !empty($categoryProductSections) || !empty($featuredProducts) || !empty($freeShippingProducts) || !empty($discountProducts) || !empty($comboPackProducts);
-$homeJumpItems = [];
-foreach ($categoryProductSections as $section) {
-    $jumpCat = $section['category'];
-    $jumpSlug = preg_replace('/[^a-z0-9\-]+/i', '-', strtolower(trim((string)($jumpCat['slug'] ?? 'category')))) ?: 'category';
-    $homeJumpItems[] = [
-        'id' => 'home-cat-' . $jumpSlug,
-        'name' => $jumpCat['name'] ?? 'Products',
-        'short' => $jumpCat['name'] ?? 'Products',
-        'icon' => resolve_category_icon((string)($jumpCat['name'] ?? ''), (string)($jumpCat['slug'] ?? ''), $categoryIconBarConfig),
-    ];
-}
-if (!empty($featuredProducts)) {
-    $homeJumpItems[] = [
-        'id' => 'home-popular-picks',
-        'name' => 'Popular Picks',
-        'short' => 'Popular',
-        'icon' => 'fa-fire',
-    ];
-}
-if (!empty($freeShippingProducts)) {
-    $homeJumpItems[] = [
-        'id' => 'home-free-shipping',
-        'name' => 'Free Shipping',
-        'short' => 'Shipping',
-        'icon' => 'fa-shipping-fast',
-    ];
-}
-if (!empty($discountProducts)) {
-    $homeJumpItems[] = [
+$homeJumpItems = [
+    [
         'id' => 'home-discounts',
-        'name' => 'Discounts',
-        'short' => 'Discounts',
+        'name' => 'Discount Area',
+        'short' => 'Discount Area',
         'icon' => 'fa-percent',
-    ];
-}
-if (!empty($comboPackProducts)) {
-    $homeJumpItems[] = [
+    ],
+    [
+        'id' => 'home-free-shipping',
+        'name' => 'Free Delivery',
+        'short' => 'Free Delivery',
+        'icon' => 'fa-shipping-fast',
+    ],
+    [
         'id' => 'home-combo-packs',
-        'name' => 'Combo Packs',
-        'short' => 'Combos',
+        'name' => 'Combo Pack',
+        'short' => 'Combo Pack',
         'icon' => 'fa-boxes',
-    ];
-}
+    ],
+];
 ?>
 
 <?php if (!empty($homeJumpItems)): ?>
@@ -1957,29 +2117,105 @@ if (!empty($comboPackProducts)) {
 <!-- All Items by Category -->
 <?php foreach ($categoryProductSections as $section):
     $cat = $section['category'];
+    $catId = (int)($cat['id'] ?? 0);
     $sectionProducts = $section['products'];
-    $cardContext = ezymart_build_product_card_context($sectionProducts);
+    $sectionFilter = $section['filter'] ?? 'all';
+    $sectionPage = (int)($section['page'] ?? 1);
+    $sectionTotal = (int)($section['total'] ?? count($sectionProducts));
+    $sectionTotalAll = (int)($section['total_all'] ?? $sectionTotal);
+    $sectionTotalPages = (int)($section['total_pages'] ?? 1);
+    $isExpanded = !empty($section['expanded']);
+    $cardContext = !empty($sectionProducts) ? ezymart_build_product_card_context($sectionProducts) : [];
     $catSlug = $cat['slug'] ?? '';
     $sectionId = 'home-cat-' . (preg_replace('/[^a-z0-9\-]+/i', '-', strtolower(trim((string)$catSlug))) ?: 'category');
     $sectionIcon = resolve_category_icon((string)($cat['name'] ?? ''), (string)$catSlug, $categoryIconBarConfig);
+    $viewAllHref = BASE_URL . 'shop.php?category=' . urlencode((string)$catSlug) . ($sectionFilter !== 'all' ? '&filter=' . urlencode($sectionFilter) : '');
+    $filterLabels = [
+        'all' => 'All',
+        'popular' => 'Popular Picks',
+        'new-arrivals' => 'New Arrivals',
+    ];
+    $statusText = ($filterLabels[$sectionFilter] ?? 'All') . ' • ' . $sectionTotal . ' item' . ($sectionTotal === 1 ? '' : 's');
+    if ($sectionFilter === 'new-arrivals') {
+        $statusText = 'New Arrivals • Latest first • ' . $sectionTotal . ' item' . ($sectionTotal === 1 ? '' : 's');
+    }
 ?>
-<section class="home-products" id="<?php echo htmlspecialchars($sectionId); ?>">
+<section class="home-products"
+         id="<?php echo htmlspecialchars($sectionId); ?>"
+         data-home-cat-section
+         data-cat-id="<?php echo $catId; ?>"
+         data-cat-slug="<?php echo htmlspecialchars($catSlug); ?>"
+         data-cat-name="<?php echo htmlspecialchars($cat['name'] ?? 'Products'); ?>"
+         data-active-filter="<?php echo htmlspecialchars($sectionFilter); ?>"
+         data-current-page="<?php echo $sectionPage; ?>"
+         data-rand-seed="<?php echo (int)($section['rand_seed'] ?? 1); ?>">
     <div class="container">
         <div class="home-section-title anim-reveal">
             <span class="section-title-label">
                 <span class="home-section-icon collections" aria-hidden="true"><i class="fas <?php echo htmlspecialchars($sectionIcon); ?>"></i></span>
                 <?php echo htmlspecialchars($cat['name'] ?? 'Products'); ?>
             </span>
-            <a href="<?php echo BASE_URL; ?>shop.php?category=<?php echo htmlspecialchars($catSlug); ?>">View All <i class="fas fa-arrow-right"></i></a>
+            <a href="<?php echo htmlspecialchars($viewAllHref); ?>" class="js-home-cat-viewall">View All <i class="fas fa-arrow-right"></i></a>
         </div>
-        <div class="products-grid anim-reveal anim-stagger">
-            <?php
-            foreach ($sectionProducts as $prod):
-                $cardBadge = null;
-                $cardShowCategory = false;
-                include __DIR__ . '/partials/product-card.php';
-            endforeach;
-            ?>
+
+        <div class="home-cat-filter-row">
+            <div class="home-cat-filter-bar" role="tablist" aria-label="<?php echo htmlspecialchars($cat['name'] ?? 'Category'); ?> product filters">
+                <button type="button"
+                        class="home-cat-filter-pill<?php echo $sectionFilter === 'all' ? ' is-active' : ''; ?>"
+                        role="tab"
+                        aria-selected="<?php echo $sectionFilter === 'all' ? 'true' : 'false'; ?>"
+                        data-filter="all">
+                    <span class="pill-icon" aria-hidden="true"><i class="fas fa-heart"></i></span>
+                    <span>All</span>
+                </button>
+                <button type="button"
+                        class="home-cat-filter-pill<?php echo $sectionFilter === 'popular' ? ' is-active' : ''; ?>"
+                        role="tab"
+                        aria-selected="<?php echo $sectionFilter === 'popular' ? 'true' : 'false'; ?>"
+                        data-filter="popular">
+                    <span class="pill-icon" aria-hidden="true"><i class="fas fa-fire"></i></span>
+                    <span>Popular Picks</span>
+                </button>
+                <button type="button"
+                        class="home-cat-filter-pill<?php echo $sectionFilter === 'new-arrivals' ? ' is-active' : ''; ?>"
+                        role="tab"
+                        aria-selected="<?php echo $sectionFilter === 'new-arrivals' ? 'true' : 'false'; ?>"
+                        data-filter="new-arrivals">
+                    <span class="pill-icon" aria-hidden="true"><i class="fas fa-bolt"></i></span>
+                    <span>New Arrivals</span>
+                </button>
+            </div>
+            <span class="home-cat-filter-status js-home-cat-status"><?php echo htmlspecialchars($statusText); ?></span>
+        </div>
+
+        <div class="home-cat-grid-wrap js-home-cat-wrap">
+            <div class="products-grid anim-reveal anim-stagger js-home-cat-grid">
+                <?php if (!empty($sectionProducts)): ?>
+                <?php
+                foreach ($sectionProducts as $prod):
+                    $cardBadge = ($sectionFilter === 'popular' || !empty($prod['featured'])) ? 'bestseller' : null;
+                    $cardShowCategory = false;
+                    include __DIR__ . '/partials/product-card.php';
+                endforeach;
+                ?>
+                <?php else: ?>
+                <div class="home-cat-empty">
+                    <p>No products matched this filter in <?php echo htmlspecialchars($cat['name'] ?? 'this category'); ?>.</p>
+                    <button type="button" class="home-cat-empty-btn js-home-cat-reset">View All <?php echo htmlspecialchars($cat['name'] ?? 'Products'); ?></button>
+                </div>
+                <?php endif; ?>
+            </div>
+            <div class="home-cat-pagination js-home-cat-pagination"<?php echo ($isExpanded && $sectionTotalPages > 1) || ($sectionFilter === 'all' && !$isExpanded && $sectionTotalAll > 8) ? '' : ' hidden'; ?>>
+                <?php if ($isExpanded && $sectionTotalPages > 1): ?>
+                    <button type="button" class="home-cat-page-btn" data-page="<?php echo max(1, $sectionPage - 1); ?>" <?php echo $sectionPage <= 1 ? 'disabled' : ''; ?>>&laquo; Prev</button>
+                    <?php for ($pIdx = 1; $pIdx <= $sectionTotalPages; $pIdx++): ?>
+                    <button type="button" class="home-cat-page-btn<?php echo $pIdx === $sectionPage ? ' is-active' : ''; ?>" data-page="<?php echo $pIdx; ?>"><?php echo $pIdx; ?></button>
+                    <?php endfor; ?>
+                    <button type="button" class="home-cat-page-btn" data-page="<?php echo min($sectionTotalPages, $sectionPage + 1); ?>" <?php echo $sectionPage >= $sectionTotalPages ? 'disabled' : ''; ?>>Next &raquo;</button>
+                <?php elseif ($sectionFilter === 'all' && !$isExpanded && $sectionTotalAll > 8): ?>
+                    <button type="button" class="home-cat-page-btn" data-page="1" data-expand-all="1">Show All <?php echo $sectionTotalAll; ?> Products</button>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
 </section>
@@ -2010,42 +2246,17 @@ if (!empty($comboPackProducts)) {
 </section>
 <?php endif; ?>
 
-<!-- Free Shipping Items -->
-<?php if (!empty($freeShippingProducts)): ?>
-<section class="home-products" id="home-free-shipping">
-    <div class="container">
-        <div class="home-section-title anim-reveal">
-            <span class="section-title-label">
-                <span class="home-section-icon shipping" aria-hidden="true"><i class="fas fa-shipping-fast"></i></span>
-                Free Shipping
-            </span>
-            <a href="<?php echo BASE_URL; ?>shop.php?view=all-products">View All Products <i class="fas fa-arrow-right"></i></a>
-        </div>
-        <div class="products-grid anim-reveal anim-stagger">
-            <?php
-            $cardContext = ezymart_build_product_card_context($freeShippingProducts);
-            foreach ($freeShippingProducts as $prod):
-                $cardBadge = null;
-                $cardShowCategory = false;
-                include __DIR__ . '/partials/product-card.php';
-            endforeach;
-            ?>
-        </div>
-    </div>
-</section>
-<?php endif; ?>
-
-<!-- Discounts (>30% OFF) -->
-<?php if (!empty($discountProducts)): ?>
+<!-- Discount Area -->
 <section class="home-products" id="home-discounts">
     <div class="container">
         <div class="home-section-title anim-reveal">
             <span class="section-title-label">
                 <span class="home-section-icon discounts" aria-hidden="true"><i class="fas fa-percent"></i></span>
-                Discounts
+                Discount Area
             </span>
             <a href="<?php echo BASE_URL; ?>shop.php?view=all-products">View All Products <i class="fas fa-arrow-right"></i></a>
         </div>
+        <?php if (!empty($discountProducts)): ?>
         <div class="products-grid anim-reveal anim-stagger">
             <?php
             $cardContext = ezymart_build_product_card_context($discountProducts);
@@ -2056,21 +2267,50 @@ if (!empty($comboPackProducts)) {
             endforeach;
             ?>
         </div>
+        <?php else: ?>
+        <p style="color:#64748b;font-size:13px;margin:0;">No discounted products available right now.</p>
+        <?php endif; ?>
     </div>
 </section>
-<?php endif; ?>
 
-<!-- Combo Packs -->
-<?php if (!empty($comboPackProducts)): ?>
+<!-- Free Delivery Items -->
+<section class="home-products" id="home-free-shipping">
+    <div class="container">
+        <div class="home-section-title anim-reveal">
+            <span class="section-title-label">
+                <span class="home-section-icon shipping" aria-hidden="true"><i class="fas fa-shipping-fast"></i></span>
+                Free Delivery
+            </span>
+            <a href="<?php echo BASE_URL; ?>shop.php?view=all-products">View All Products <i class="fas fa-arrow-right"></i></a>
+        </div>
+        <?php if (!empty($freeShippingProducts)): ?>
+        <div class="products-grid anim-reveal anim-stagger">
+            <?php
+            $cardContext = ezymart_build_product_card_context($freeShippingProducts);
+            foreach ($freeShippingProducts as $prod):
+                $cardBadge = null;
+                $cardShowCategory = false;
+                include __DIR__ . '/partials/product-card.php';
+            endforeach;
+            ?>
+        </div>
+        <?php else: ?>
+        <p style="color:#64748b;font-size:13px;margin:0;">No free delivery products available right now.</p>
+        <?php endif; ?>
+    </div>
+</section>
+
+<!-- Combo Pack -->
 <section class="home-products" id="home-combo-packs">
     <div class="container">
         <div class="home-section-title anim-reveal">
             <span class="section-title-label">
                 <span class="home-section-icon combo" aria-hidden="true"><i class="fas fa-boxes"></i></span>
-                Combo Packs
+                Combo Pack
             </span>
             <a href="<?php echo BASE_URL; ?>shop.php?view=all-products">View All Products <i class="fas fa-arrow-right"></i></a>
         </div>
+        <?php if (!empty($comboPackProducts)): ?>
         <div class="products-grid anim-reveal anim-stagger">
             <?php
             $cardContext = ezymart_build_product_card_context($comboPackProducts);
@@ -2081,9 +2321,11 @@ if (!empty($comboPackProducts)) {
             endforeach;
             ?>
         </div>
+        <?php else: ?>
+        <p style="color:#64748b;font-size:13px;margin:0;">No combo pack products available right now.</p>
+        <?php endif; ?>
     </div>
 </section>
-<?php endif; ?>
 
 <?php if ($homeHasProductCards): ?>
 <?php require_once __DIR__ . '/partials/product-quick-view.php'; ?>
@@ -2111,29 +2353,187 @@ if (!empty($comboPackProducts)) {
             e.preventDefault();
             var top = target.getBoundingClientRect().top + window.pageYOffset - headerOffset();
             window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
-            links.forEach(function(l) { l.classList.toggle('is-active', l === link); });
             if (history.replaceState) {
                 history.replaceState(null, '', '#' + link.getAttribute('data-jump-target'));
             }
         });
     });
-
-    function syncActive() {
-        var offset = headerOffset() + 24;
-        var current = sections[0] ? sections[0].id : null;
-        sections.forEach(function(sec) {
-            if (sec.getBoundingClientRect().top - offset <= 0) current = sec.id;
-        });
-        links.forEach(function(link) {
-            link.classList.toggle('is-active', link.getAttribute('data-jump-target') === current);
-        });
-    }
-    window.addEventListener('scroll', syncActive, { passive: true });
-    window.addEventListener('resize', syncActive);
-    syncActive();
 })();
 </script>
 <?php endif; ?>
+
+<script>
+(function() {
+    var apiBase = <?php echo json_encode(BASE_URL . 'category-products-api.php'); ?>;
+    var filterNames = {
+        'all': 'All',
+        'popular': 'Popular Picks',
+        'new-arrivals': 'New Arrivals'
+    };
+
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function renderPagination(paginationEl, page, totalPages) {
+        if (!paginationEl) return;
+        if (totalPages <= 1) {
+            paginationEl.innerHTML = '';
+            paginationEl.hidden = true;
+            return;
+        }
+        var html = '<button type="button" class="home-cat-page-btn" data-page="' + Math.max(1, page - 1) + '"' + (page <= 1 ? ' disabled' : '') + '>&laquo; Prev</button>';
+        for (var i = 1; i <= totalPages; i++) {
+            html += '<button type="button" class="home-cat-page-btn' + (i === page ? ' is-active' : '') + '" data-page="' + i + '">' + i + '</button>';
+        }
+        html += '<button type="button" class="home-cat-page-btn" data-page="' + Math.min(totalPages, page + 1) + '"' + (page >= totalPages ? ' disabled' : '') + '>Next &raquo;</button>';
+        paginationEl.innerHTML = html;
+        paginationEl.hidden = false;
+    }
+
+    function loadCategorySection(section, filter, page, updateUrl) {
+        var catId = section.getAttribute('data-cat-id');
+        var catSlug = section.getAttribute('data-cat-slug') || '';
+        var catName = section.getAttribute('data-cat-name') || 'this category';
+        var wrap = section.querySelector('.js-home-cat-wrap');
+        var grid = section.querySelector('.js-home-cat-grid');
+        var statusEl = section.querySelector('.js-home-cat-status');
+        var viewAllEl = section.querySelector('.js-home-cat-viewall');
+        var paginationEl = section.querySelector('.js-home-cat-pagination');
+        if (!catId || !grid) return;
+
+        section.setAttribute('data-active-filter', filter);
+        section.setAttribute('data-current-page', String(page));
+
+        section.querySelectorAll('.home-cat-filter-pill').forEach(function(btn) {
+            var isMatch = btn.getAttribute('data-filter') === filter;
+            btn.classList.toggle('is-active', isMatch);
+            btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+        });
+
+        if (wrap) wrap.classList.add('is-loading');
+
+        var seed = section.getAttribute('data-rand-seed') || '0';
+        var url = apiBase + '?category_id=' + encodeURIComponent(catId)
+            + '&filter=' + encodeURIComponent(filter)
+            + '&page=' + encodeURIComponent(page)
+            + '&per_page=12'
+            + (filter === 'all' ? '&seed=' + encodeURIComponent(seed) : '');
+
+        fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function(res) { return res.json(); })
+            .then(function(data) {
+                if (!data || !data.success) return;
+
+                if (data.cards_html && data.cards_html.trim() !== '') {
+                    grid.innerHTML = data.cards_html;
+                } else {
+                    grid.innerHTML = '<div class="home-cat-empty">'
+                        + '<p>No products matched "' + escapeHtml(filterNames[filter] || filter) + '" in ' + escapeHtml(catName) + '.</p>'
+                        + '<button type="button" class="home-cat-empty-btn js-home-cat-reset">View All ' + escapeHtml(catName) + '</button>'
+                        + '</div>';
+                }
+                grid.classList.add('is-visible');
+
+                if (statusEl) {
+                    var label = filterNames[filter] || 'All';
+                    var countLabel = data.total + ' item' + (data.total === 1 ? '' : 's');
+                    var parts = [label];
+                    if (filter === 'new-arrivals') parts.push('Latest first');
+                    parts.push(countLabel);
+                    if (data.total_pages > 1) {
+                        parts.push('Page ' + data.page + ' of ' + data.total_pages);
+                    }
+                    statusEl.textContent = parts.join(' \u2022 ');
+                }
+
+                if (viewAllEl && data.view_all_url) {
+                    viewAllEl.setAttribute('href', data.view_all_url);
+                }
+
+                renderPagination(paginationEl, data.page, data.total_pages);
+
+                if (updateUrl && window.history && window.history.replaceState) {
+                    try {
+                        var currentUrl = new URL(window.location.href);
+                        currentUrl.searchParams.set('hf_cat', catSlug);
+                        currentUrl.searchParams.set('hf_tab', filter);
+                        currentUrl.searchParams.set('hf_page', String(data.page));
+                        window.history.replaceState(null, '', currentUrl.toString());
+                    } catch (e) {}
+                }
+            })
+            .catch(function() {})
+            .finally(function() {
+                if (wrap) wrap.classList.remove('is-loading');
+            });
+    }
+
+    function initHomeCategoryFilters() {
+        document.querySelectorAll('[data-home-cat-section]').forEach(function(section) {
+            if (section.dataset.filterBound) return;
+            section.dataset.filterBound = '1';
+
+            section.addEventListener('click', function(e) {
+                var pill = e.target.closest('.home-cat-filter-pill');
+                if (pill) {
+                    var filter = pill.getAttribute('data-filter') || 'all';
+                    if (filter === 'all') {
+                        var freshSeed = Math.floor(Math.random() * 2147483640) + 1;
+                        section.setAttribute('data-rand-seed', String(freshSeed));
+                    }
+                    loadCategorySection(section, filter, 1, true);
+                    return;
+                }
+
+                var resetBtn = e.target.closest('.js-home-cat-reset');
+                if (resetBtn) {
+                    var freshResetSeed = Math.floor(Math.random() * 2147483640) + 1;
+                    section.setAttribute('data-rand-seed', String(freshResetSeed));
+                    loadCategorySection(section, 'all', 1, true);
+                    return;
+                }
+
+                var pageBtn = e.target.closest('.home-cat-page-btn');
+                if (pageBtn && !pageBtn.disabled) {
+                    var nextPage = parseInt(pageBtn.getAttribute('data-page') || '1', 10) || 1;
+                    var activeFilter = section.getAttribute('data-active-filter') || 'all';
+                    loadCategorySection(section, activeFilter, nextPage, true);
+                    var top = section.getBoundingClientRect().top + window.pageYOffset - 96;
+                    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+                }
+            });
+        });
+
+        // If URL has hf_cat param on page reload, scroll smoothly to that section once
+        try {
+            var params = new URLSearchParams(window.location.search || '');
+            var hfCat = params.get('hf_cat');
+            if (hfCat) {
+                var targetSec = document.querySelector('[data-home-cat-section][data-cat-slug="' + CSS.escape(hfCat) + '"]');
+                if (targetSec && !document.documentElement.dataset.hfScrolled) {
+                    document.documentElement.dataset.hfScrolled = '1';
+                    setTimeout(function() {
+                        var top = targetSec.getBoundingClientRect().top + window.pageYOffset - 96;
+                        window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
+                    }, 60);
+                }
+            }
+        } catch (e) {}
+    }
+
+    document.addEventListener('turbo:load', initHomeCategoryFilters);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initHomeCategoryFilters);
+    } else {
+        initHomeCategoryFilters();
+    }
+})();
+</script>
 
 <!-- Shop Everything / Promo Banner -->
 <section class="skincare-split" aria-label="Shop all categories">

@@ -417,7 +417,7 @@ if ($isCurrentHomePage):
             </div>
             <div class="preloader-brand">
                 <span class="preloader-brand-title"><?php echo htmlspecialchars(strtoupper(store_display_name())); ?></span>
-                <span class="preloader-brand-tagline">SHOP. SAVE. SMILE.</span>
+                <span class="preloader-brand-tagline"><?php echo htmlspecialchars(strtoupper(store_tagline())); ?></span>
             </div>
             <div class="preloader-progress-track">
                 <div class="preloader-progress-bar"></div>
@@ -664,6 +664,10 @@ if ($isCurrentHomePage):
                     <a href="<?php echo BASE_URL; ?>shop.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'shop' ? 'active' : ''; ?>">
                         <i class="fas fa-store"></i>
                         <span>Shop Catalog</span>
+                    </a>
+                    <a href="<?php echo BASE_URL; ?>shop.php" class="mobile-menu-item" onclick="if (window.openMobileCatSheet) { event.preventDefault(); toggleMobileMenu(); window.openMobileCatSheet(); }">
+                        <i class="fas fa-th-large" style="color:#7013A0;"></i>
+                        <span>Categories</span>
                     </a>
                     <a href="<?php echo BASE_URL; ?>about.php" class="mobile-menu-item <?php echo ($activeNav ?? '') === 'about' ? 'active' : ''; ?>">
                         <i class="fas fa-info-circle" style="color:#FE5627;"></i>

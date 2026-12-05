@@ -24,13 +24,13 @@ class ProductDAL {
     }
 
     public function getAll() {
-        $stmt = $this->conn->prepare("SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id ORDER BY p.sort_order ASC, p.created_at DESC");
+        $stmt = $this->conn->prepare("SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id ORDER BY p.sort_order ASC, p.created_at DESC, p.id DESC");
         $stmt->execute();
         return $stmt->fetchAll();
     }
 
     public function getActive() {
-        $stmt = $this->conn->prepare("SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'active' ORDER BY p.sort_order ASC, p.created_at DESC");
+        $stmt = $this->conn->prepare("SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'active' ORDER BY p.sort_order ASC, p.created_at DESC, p.id DESC");
         $stmt->execute();
         return $stmt->fetchAll();
     }
@@ -60,7 +60,7 @@ class ProductDAL {
     }
 
     public function getByCategory($categoryId, $limit = null) {
-        $sql = "SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id WHERE p.category_id = :category_id AND p.status = 'active' ORDER BY p.sort_order ASC, p.created_at DESC";
+        $sql = "SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id WHERE p.category_id = :category_id AND p.status = 'active' ORDER BY p.sort_order ASC, p.created_at DESC, p.id DESC";
         if ($limit !== null) {
             $sql .= " LIMIT :limit";
         }
@@ -73,13 +73,130 @@ class ProductDAL {
         return $stmt->fetchAll();
     }
 
+    public function getFilteredByCategory(int $categoryId, string $filter = 'all', ?int $subcategoryId = null, ?int $limit = null, int $offset = 0, ?int $randomSeed = null): array {
+        $filter = in_array($filter, ['all', 'popular', 'new-arrivals'], true) ? $filter : 'all';
+
+        $joins = "LEFT JOIN categories c ON p.category_id = c.id";
+        $where = "p.category_id = :category_id AND p.status = 'active'";
+        if ($subcategoryId !== null && $subcategoryId > 0) {
+            $where .= " AND p.subcategory_id = :subcategory_id";
+        }
+
+        if ($filter === 'popular') {
+            $joins .= "
+                LEFT JOIN (
+                    SELECT product_id, COALESCE(SUM(quantity), 0) AS total_sold
+                    FROM order_items
+                    GROUP BY product_id
+                ) oi ON oi.product_id = p.id
+                LEFT JOIN (
+                    SELECT product_id, COUNT(*) AS review_count
+                    FROM reviews
+                    GROUP BY product_id
+                ) rv ON rv.product_id = p.id";
+            $where .= " AND (p.featured = 1 OR COALESCE(oi.total_sold, 0) > 0 OR COALESCE(rv.review_count, 0) > 0)";
+            $orderBy = "ORDER BY COALESCE(oi.total_sold, 0) DESC, p.featured DESC, COALESCE(rv.review_count, 0) DESC, p.sort_order ASC, p.created_at DESC, p.id DESC";
+        } elseif ($filter === 'new-arrivals') {
+            $orderBy = "ORDER BY p.created_at DESC, p.id DESC";
+        } else {
+            $orderBy = ($randomSeed !== null)
+                ? "ORDER BY p.id ASC"
+                : "ORDER BY p.sort_order ASC, p.created_at DESC, p.id DESC";
+        }
+
+        // For shuffled 'all' views, fetch all matching category rows first, shuffle across the full category, then slice pagination
+        if ($filter === 'all' && $randomSeed !== null) {
+            $sql = "SELECT p.*, c.name as category_name FROM " . $this->table . " p $joins WHERE $where $orderBy";
+            $stmt = $this->conn->prepare($sql);
+            $stmt->bindValue(':category_id', $categoryId, PDO::PARAM_INT);
+            if ($subcategoryId !== null && $subcategoryId > 0) {
+                $stmt->bindValue(':subcategory_id', $subcategoryId, PDO::PARAM_INT);
+            }
+            $stmt->execute();
+            $rows = $stmt->fetchAll();
+
+            if (count($rows) > 1) {
+                if ($randomSeed > 0) {
+                    mt_srand($randomSeed);
+                    for ($i = count($rows) - 1; $i > 0; $i--) {
+                        $j = mt_rand(0, $i);
+                        if ($i !== $j) {
+                            $tmp = $rows[$i];
+                            $rows[$i] = $rows[$j];
+                            $rows[$j] = $tmp;
+                        }
+                    }
+                    mt_srand();
+                } else {
+                    shuffle($rows);
+                }
+            }
+
+            if ($limit !== null && $limit > 0) {
+                return array_slice($rows, max(0, $offset), $limit);
+            }
+            return $rows;
+        }
+
+        $sql = "SELECT p.*, c.name as category_name FROM " . $this->table . " p $joins WHERE $where $orderBy";
+        if ($limit !== null && $limit > 0) {
+            $sql .= " LIMIT :limit OFFSET :offset";
+        }
+
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bindValue(':category_id', $categoryId, PDO::PARAM_INT);
+        if ($subcategoryId !== null && $subcategoryId > 0) {
+            $stmt->bindValue(':subcategory_id', $subcategoryId, PDO::PARAM_INT);
+        }
+        if ($limit !== null && $limit > 0) {
+            $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+            $stmt->bindValue(':offset', max(0, $offset), PDO::PARAM_INT);
+        }
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    public function countFilteredByCategory(int $categoryId, string $filter = 'all', ?int $subcategoryId = null): int {
+        $filter = in_array($filter, ['all', 'popular', 'new-arrivals'], true) ? $filter : 'all';
+
+        $joins = "";
+        $where = "p.category_id = :category_id AND p.status = 'active'";
+        if ($subcategoryId !== null && $subcategoryId > 0) {
+            $where .= " AND p.subcategory_id = :subcategory_id";
+        }
+
+        if ($filter === 'popular') {
+            $joins = "
+                LEFT JOIN (
+                    SELECT product_id, COALESCE(SUM(quantity), 0) AS total_sold
+                    FROM order_items
+                    GROUP BY product_id
+                ) oi ON oi.product_id = p.id
+                LEFT JOIN (
+                    SELECT product_id, COUNT(*) AS review_count
+                    FROM reviews
+                    GROUP BY product_id
+                ) rv ON rv.product_id = p.id";
+            $where .= " AND (p.featured = 1 OR COALESCE(oi.total_sold, 0) > 0 OR COALESCE(rv.review_count, 0) > 0)";
+        }
+
+        $sql = "SELECT COUNT(*) FROM " . $this->table . " p $joins WHERE $where";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->bindValue(':category_id', $categoryId, PDO::PARAM_INT);
+        if ($subcategoryId !== null && $subcategoryId > 0) {
+            $stmt->bindValue(':subcategory_id', $subcategoryId, PDO::PARAM_INT);
+        }
+        $stmt->execute();
+        return (int)$stmt->fetchColumn();
+    }
+
     public function getFreeShippingEligible($threshold, $limit = 8) {
         $threshold = (float)$threshold;
         $sql = "SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'active'";
         if ($threshold > 0) {
             $sql .= " AND p.price >= :threshold";
         }
-        $sql .= " ORDER BY p.sort_order ASC, p.created_at DESC LIMIT :limit";
+        $sql .= " ORDER BY p.sort_order ASC, p.created_at DESC, p.id DESC LIMIT :limit";
         $stmt = $this->conn->prepare($sql);
         if ($threshold > 0) {
             $stmt->bindValue(':threshold', $threshold);
@@ -90,20 +207,20 @@ class ProductDAL {
     }
 
     public function getBySubcategory($subcategoryId) {
-        $stmt = $this->conn->prepare("SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id WHERE p.subcategory_id = :subcategory_id AND p.status = 'active' ORDER BY p.sort_order ASC, p.created_at DESC");
+        $stmt = $this->conn->prepare("SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id WHERE p.subcategory_id = :subcategory_id AND p.status = 'active' ORDER BY p.sort_order ASC, p.created_at DESC, p.id DESC");
         $stmt->execute([':subcategory_id' => $subcategoryId]);
         return $stmt->fetchAll();
     }
 
     public function getFeatured($limit = 6) {
-        $stmt = $this->conn->prepare("SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id WHERE p.featured = 1 AND p.status = 'active' ORDER BY p.sort_order ASC, p.created_at DESC LIMIT :limit");
+        $stmt = $this->conn->prepare("SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id WHERE p.featured = 1 AND p.status = 'active' ORDER BY p.sort_order ASC, p.created_at DESC, p.id DESC LIMIT :limit");
         $stmt->bindParam(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
         return $stmt->fetchAll();
     }
 
     public function getLatest($limit = 8) {
-        $stmt = $this->conn->prepare("SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'active' ORDER BY p.sort_order ASC, p.created_at DESC LIMIT :limit");
+        $stmt = $this->conn->prepare("SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'active' ORDER BY p.created_at DESC, p.id DESC LIMIT :limit");
         $stmt->bindParam(':limit', $limit, PDO::PARAM_INT);
         $stmt->execute();
         return $stmt->fetchAll();
@@ -120,7 +237,7 @@ class ProductDAL {
                   AND p.original_price > 0
                   AND p.original_price > p.price
                   AND (((p.original_price - p.price) / p.original_price) * 100) > :min_percent
-                ORDER BY discount_percent DESC, p.sort_order ASC, p.created_at DESC
+                ORDER BY discount_percent DESC, p.sort_order ASC, p.created_at DESC, p.id DESC
                 LIMIT :limit";
         $stmt = $this->conn->prepare($sql);
         $stmt->bindValue(':min_percent', $minPercent);
@@ -133,7 +250,7 @@ class ProductDAL {
         $sql = "SELECT p.*, c.name as category_name FROM " . $this->table . " p
                 LEFT JOIN categories c ON p.category_id = c.id
                 WHERE p.status = 'active' AND COALESCE(p.is_combo, 0) = 1
-                ORDER BY p.sort_order ASC, p.created_at DESC
+                ORDER BY p.sort_order ASC, p.created_at DESC, p.id DESC
                 LIMIT :limit";
         $stmt = $this->conn->prepare($sql);
         $stmt->bindValue(':limit', (int)$limit, PDO::PARAM_INT);
@@ -208,7 +325,7 @@ class ProductDAL {
 
     public function search($query) {
         $searchTerm = '%' . $query . '%';
-        $sql = "SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id WHERE (p.name LIKE :search OR p.description LIKE :search2 OR p.author LIKE :search3) AND p.status = 'active' ORDER BY p.sort_order ASC, p.created_at DESC";
+        $sql = "SELECT p.*, c.name as category_name FROM " . $this->table . " p LEFT JOIN categories c ON p.category_id = c.id WHERE (p.name LIKE :search OR p.description LIKE :search2 OR p.author LIKE :search3) AND p.status = 'active' ORDER BY p.sort_order ASC, p.created_at DESC, p.id DESC";
         $stmt = $this->conn->prepare($sql);
         $stmt->bindParam(':search', $searchTerm, PDO::PARAM_STR);
         $stmt->bindParam(':search2', $searchTerm, PDO::PARAM_STR);

@@ -21,6 +21,14 @@ $subInfo = null;
 $searchQuery = '';
 $selectedCategory = '';
 $selectedSubcategory = '';
+$selectedFilter = trim((string)($_GET['filter'] ?? 'all'));
+if (!in_array($selectedFilter, ['all', 'popular', 'new-arrivals'], true)) {
+    $selectedFilter = 'all';
+}
+$currentPage = max(1, (int)($_GET['page'] ?? 1));
+$perPage = 12;
+$totalProducts = 0;
+$totalPages = 1;
 $viewAllProducts = (($_GET['view'] ?? '') === 'all-products');
 
 try {
@@ -44,46 +52,101 @@ try {
     $searchQuery = trim($_GET['search'] ?? '');
     
     if ($selectedDeals === 'hot-deals' && $showHotDealsMenu) {
-        $products = $megaDealDAL->getActiveDealProducts();
+        $allLoaded = $megaDealDAL->getActiveDealProducts();
+        $totalProducts = count($allLoaded);
+        $totalPages = max(1, (int)ceil($totalProducts / $perPage));
+        if ($currentPage > $totalPages) { $currentPage = $totalPages; }
+        $products = array_slice($allLoaded, ($currentPage - 1) * $perPage, $perPage);
         $catInfo = null;
         $isHotDealsView = true;
         $pageTitle = 'Hot Deals - Upega.lk';
     } elseif ($searchQuery) {
-        $products = $productDAL->search($searchQuery);
+        $allLoaded = $productDAL->search($searchQuery);
+        $totalProducts = count($allLoaded);
+        $totalPages = max(1, (int)ceil($totalProducts / $perPage));
+        if ($currentPage > $totalPages) { $currentPage = $totalPages; }
+        $products = array_slice($allLoaded, ($currentPage - 1) * $perPage, $perPage);
         $catInfo = null;
         $pageTitle = 'Search: ' . htmlspecialchars($searchQuery) . ' - Upega.lk';
     } elseif ($selectedCategory) {
         $catInfo = $categoryDAL->getBySlug($selectedCategory);
         if ($catInfo) {
+            $subId = null;
             // If subcategory filter is set, filter by subcategory
             if ($selectedSubcategory) {
                 if (!class_exists('SubcategoryDAL')) { require_once __DIR__ . '/../dal/SubcategoryDAL.php'; }
                 $subDAL = new SubcategoryDAL();
                 $subInfo = $subDAL->getBySlug($selectedSubcategory);
                 if ($subInfo) {
-                    $products = $productDAL->getBySubcategory($subInfo['id']);
+                    $subId = (int)$subInfo['id'];
                     $pageTitle = htmlspecialchars($subInfo['name']) . ' - ' . htmlspecialchars($catInfo['name']) . ' - Upega.lk';
                 } else {
-                    $products = $productDAL->getByCategory($catInfo['id']);
                     $pageTitle = htmlspecialchars($catInfo['name']) . ' - Upega.lk';
                 }
             } else {
-                $products = $productDAL->getByCategory($catInfo['id']);
                 $pageTitle = htmlspecialchars($catInfo['name']) . ' - Upega.lk';
             }
+
+            $totalProducts = $productDAL->countFilteredByCategory((int)$catInfo['id'], $selectedFilter, $subId);
+            $totalPages = max(1, (int)ceil($totalProducts / $perPage));
+            if ($currentPage > $totalPages) { $currentPage = $totalPages; }
+            $offset = ($currentPage - 1) * $perPage;
+            $shopRandomSeed = ($selectedFilter === 'all') ? 0 : null;
+            $products = $productDAL->getFilteredByCategory((int)$catInfo['id'], $selectedFilter, $subId, $perPage, $offset, $shopRandomSeed);
         } else {
-            $products = $productDAL->getActive();
+            $allLoaded = $productDAL->getActive();
+            $totalProducts = count($allLoaded);
+            $totalPages = max(1, (int)ceil($totalProducts / $perPage));
+            if ($currentPage > $totalPages) { $currentPage = $totalPages; }
+            $products = array_slice($allLoaded, ($currentPage - 1) * $perPage, $perPage);
         }
     } else {
-        $products = $productDAL->getActive();
+        $allLoaded = $productDAL->getActive();
+        $totalProducts = count($allLoaded);
+        $totalPages = max(1, (int)ceil($totalProducts / $perPage));
+        if ($currentPage > $totalPages) { $currentPage = $totalPages; }
+        $products = array_slice($allLoaded, ($currentPage - 1) * $perPage, $perPage);
         $catInfo = null;
         if ($viewAllProducts) {
             $pageTitle = 'All Products - Upega.lk';
         }
     }
+
+    if (!class_exists('SubcategoryDAL')) {
+        require_once __DIR__ . '/../dal/SubcategoryDAL.php';
+    }
+    if (!function_exists('media_image_url')) {
+        require_once __DIR__ . '/../helpers/images.php';
+    }
+    $shopSubDAL = new SubcategoryDAL();
+    $shopCategoriesTree = [];
+    foreach ($categories as $catRow) {
+        $catSubs = $shopSubDAL->getByCategory((int)$catRow['id']);
+        $resolvedSubs = [];
+        foreach ($catSubs as $subRow) {
+            $subImg = trim((string)($subRow['image'] ?? ''));
+            if ($subImg === '') {
+                $subProds = $productDAL->getBySubcategory((int)$subRow['id']);
+                foreach ($subProds as $sp) {
+                    if (!empty($sp['image'])) {
+                        $subImg = trim((string)$sp['image']);
+                        break;
+                    }
+                }
+            }
+            if ($subImg === '' && !empty($catRow['image'])) {
+                $subImg = trim((string)$catRow['image']);
+            }
+            $subRow['resolved_image'] = $subImg !== '' ? media_image_url($subImg) : '';
+            $resolvedSubs[] = $subRow;
+        }
+        $catRow['subcategories'] = $resolvedSubs;
+        $shopCategoriesTree[] = $catRow;
+    }
 } catch (Exception $e) {
     $products = [];
     $categories = [];
+    $shopCategoriesTree = [];
     $catInfo = null;
     $subInfo = null;
     $searchQuery = '';
@@ -109,8 +172,8 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
 
 .shop-layout {
     display: grid;
-    grid-template-columns: 240px 1fr;
-    gap: 35px;
+    grid-template-columns: 260px 1fr;
+    gap: 30px;
 }
 
 /* Shop Sidebar */
@@ -205,38 +268,42 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
 }
 
 .sidebar-subcat-list li a:hover {
-    color: #2d6b4f;
-    background: #f4f9f6;
-    border-left-color: #2d6b4f;
+    color: #7013A0;
+    background: #F7EFFB;
+    border-left-color: #7013A0;
 }
 
 .sidebar-subcat-list li a.active {
-    color: #2d6b4f;
-    background: #f0f9f4;
+    color: #7013A0;
+    background: #F7EFFB;
     font-weight: 600;
-    border-left-color: #2d6b4f;
+    border-left-color: #7013A0;
 }
 
-.sidebar-help {
-    background: #fff;
-    border: 1px solid #eee;
+.shop-help-bar {
+    background: #FAF7FC;
+    border: 1px solid #EDE4F3;
     border-radius: 12px;
-    padding: 22px;
-    text-align: center;
+    padding: 18px 24px;
+    margin-top: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
 }
 
-.sidebar-help h4 {
+.shop-help-bar h4 {
     font-size: 14px;
-    font-weight: 600;
-    color: #0d1137;
-    margin-bottom: 6px;
+    font-weight: 700;
+    color: #08183C;
+    margin-bottom: 2px;
 }
 
-.sidebar-help p {
-    font-size: 12px;
-    color: #777;
-    margin-bottom: 14px;
-    line-height: 1.5;
+.shop-help-bar p {
+    font-size: 12.5px;
+    color: #475569;
+    margin: 0;
 }
 
 .btn-whatsapp {
@@ -290,13 +357,19 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
 
 /* Product card styles live in assets/css/style.css (.ez-product-card) */
 
-/* Shop page — wider cards, tighter product grid */
+/* Shop page — 3-column product grid alongside left category sidebar */
 .shop-products-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px;
 }
 
 @media (max-width: 1200px) {
+    .shop-products-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 992px) {
     .shop-products-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -311,8 +384,8 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
 
 @media (max-width: 480px) {
     .shop-products-grid {
-        grid-template-columns: 1fr;
-        gap: 14px;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
     }
 }
 
@@ -348,12 +421,12 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
 .subcat-section-title span {
     font-size: 15px;
     font-weight: 700;
-    color: #0f2b1d;
+    color: #08183C;
 }
 
 .subcategory-cards-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 16px;
     margin-bottom: 24px;
 }
@@ -369,12 +442,12 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
 
 .subcategory-card:hover {
     transform: translateY(-4px);
-    box-shadow: 0 12px 30px rgba(15, 43, 29, 0.12);
+    box-shadow: 0 12px 30px rgba(8, 24, 60, 0.14);
 }
 
 .subcategory-card-img {
     height: 200px;
-    background: #f8faf9;
+    background: #FAF7FC;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -399,7 +472,7 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
     left: 0;
     right: 0;
     padding: 20px 16px 16px;
-    background: linear-gradient(transparent, rgba(15, 43, 29, 0.85));
+    background: linear-gradient(transparent, rgba(8, 24, 60, 0.85));
     color: #fff;
     text-align: center;
 }
@@ -444,10 +517,107 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
     margin: 8px 0 24px;
 }
 
+/* Category Filter Pills & Pagination (All / Popular Picks / New Arrivals) */
+.shop-filter-bar-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 22px 0 18px;
+    flex-wrap: wrap;
+}
+.shop-filter-pills {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    max-width: 100%;
+    padding: 2px 0;
+    -webkit-overflow-scrolling: touch;
+}
+.shop-filter-pills::-webkit-scrollbar {
+    display: none;
+}
+.shop-filter-pill {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1.5px solid transparent;
+    background: #F4F5F7;
+    color: #1E293B;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+.shop-filter-pill:hover {
+    background: #FAF7FC;
+    border-color: #DFD2EA;
+    color: #08183C;
+}
+.shop-filter-pill.is-active {
+    background: #FFFFFF;
+    border-color: #08183C;
+    color: #08183C;
+    font-weight: 700;
+    box-shadow: 0 2px 8px rgba(8, 24, 60, 0.08);
+}
+.shop-filter-pill[data-filter="all"] i { color: #FE5627; }
+.shop-filter-pill[data-filter="popular"] i { color: #FF9D04; }
+.shop-filter-pill[data-filter="new-arrivals"] i { color: #7013A0; }
+.shop-filter-meta {
+    font-size: 12px;
+    color: #64748B;
+    font-weight: 500;
+}
+.shop-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 26px;
+    flex-wrap: wrap;
+}
+.shop-page-link {
+    min-width: 36px;
+    height: 36px;
+    padding: 0 11px;
+    border-radius: 8px;
+    border: 1px solid #E2E8F0;
+    background: #FFFFFF;
+    color: #08183C;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.18s ease;
+}
+.shop-page-link:hover {
+    border-color: #FE5627;
+    color: #FE5627;
+}
+.shop-page-link.is-active {
+    background: #08183C;
+    border-color: #08183C;
+    color: #FFFFFF;
+}
+.shop-page-link.is-disabled {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
 /* Category cards (All Categories view) */
 .shop-categories-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 16px;
 }
 
@@ -541,27 +711,100 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
 
 @media (max-width: 992px) {
     .shop-layout {
-        grid-template-columns: 1fr;
+        grid-template-columns: 220px 1fr;
+        gap: 20px;
     }
-    .shop-main {
-        order: 1;
+    .subcategory-cards-grid {
+        grid-template-columns: repeat(2, 1fr);
     }
-    .shop-sidebar {
-        position: static;
-        display: flex;
-        flex-direction: row;
-        gap: 14px;
-        order: 2;
-    }
-    .shop-sidebar > * {
-        flex: 1;
+    .shop-categories-grid {
+        grid-template-columns: repeat(2, 1fr);
     }
     .products-grid {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(2, 1fr);
     }
 }
 
+.shop-mobile-cat-browser,
+.shop-mobile-cat-switcher {
+    display: none;
+}
+
 @media (max-width: 768px) {
+    .shop-section {
+        padding: 16px 0 56px;
+    }
+    .shop-section.shop-section--mobile-cat-root {
+        padding: 0 0 24px;
+    }
+    .shop-section.shop-section--mobile-cat-root > .container {
+        padding-left: 0;
+        padding-right: 0;
+    }
+    .shop-section.shop-section--mobile-cat-root .shop-header--categories,
+    .shop-section.shop-section--mobile-cat-root .shop-categories-grid,
+    .shop-section.shop-section--mobile-cat-root .shop-help-bar {
+        display: none;
+    }
+    .shop-mobile-cat-browser {
+        display: flex;
+        flex-direction: column;
+        background: #ffffff;
+        min-height: calc(100vh - 150px);
+        min-height: calc(100dvh - 150px);
+        border-top: 1px solid #eceef4;
+    }
+    .shop-mobile-cat-browser .mobile-cat-split {
+        flex: 1 1 auto;
+        min-height: 420px;
+        align-items: stretch;
+        overflow: visible;
+    }
+    .shop-mobile-cat-browser .mobile-cat-rail {
+        padding-bottom: 24px;
+    }
+    .shop-mobile-cat-browser .mobile-cat-content {
+        padding-bottom: 28px;
+    }
+    .shop-mobile-cat-switcher {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding: 2px 0 12px;
+        margin-bottom: 8px;
+        -webkit-overflow-scrolling: touch;
+    }
+    .shop-mobile-cat-switcher::-webkit-scrollbar {
+        display: none;
+    }
+    .shop-mobile-cat-pill {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 13px;
+        border-radius: 999px;
+        border: 1px solid #e5e7eb;
+        background: #f8f9fc;
+        color: #08183C;
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+    .shop-mobile-cat-pill--btn {
+        background: linear-gradient(135deg, #FE5627 0%, #7013A0 100%);
+        border-color: transparent;
+        color: #ffffff;
+    }
+    .shop-mobile-cat-pill.is-active {
+        background: #FFF7F2;
+        border-color: #FE5627;
+        color: #FE5627;
+    }
     .shop-sidebar {
         display: none;
     }
@@ -573,8 +816,44 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
         gap: 12px;
     }
     .subcategory-cards-grid {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 12px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px 10px;
+    }
+    .subcategory-card {
+        border-radius: 10px;
+        background: transparent;
+        box-shadow: none;
+        overflow: visible;
+    }
+    .subcategory-card:hover {
+        transform: none;
+        box-shadow: none;
+    }
+    .subcategory-card-img {
+        height: auto;
+        width: 100%;
+        max-width: 82px;
+        aspect-ratio: 1 / 1;
+        margin: 0 auto 7px;
+        border-radius: 50%;
+        background: #f5f5f9;
+        border: 1px solid #eceef4;
+    }
+    .subcategory-overlay {
+        position: static;
+        background: transparent;
+        padding: 0;
+        color: #08183C;
+    }
+    .subcategory-overlay h4 {
+        color: #08183C;
+        font-size: 11.5px;
+        font-weight: 500;
+        line-height: 1.3;
+        margin: 0;
+    }
+    .subcategory-explore {
+        display: none;
     }
     .shop-categories-grid {
         grid-template-columns: repeat(2, 1fr);
@@ -583,8 +862,11 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
     .shop-category-card {
         height: 200px;
     }
-    .subcategory-card-img {
-        height: 150px;
+}
+
+@media (max-width: 340px) {
+    .subcategory-cards-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
@@ -632,7 +914,7 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
 </div>
 
 <!-- Shop Section -->
-<section class="shop-section">
+<section class="shop-section<?php echo $isAllCategoriesView ? ' shop-section--mobile-cat-root' : ''; ?>">
     <div class="container">
         <div class="shop-layout">
             <!-- Sidebar -->
@@ -640,42 +922,45 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
                 <div class="sidebar-card">
                     <h3>All Categories</h3>
                     <ul class="sidebar-cat-list">
-                        <li>
-                            <a href="<?php echo BASE_URL; ?>shop.php" class="<?php echo empty($selectedCategory) && !$isHotDealsView ? 'active' : ''; ?>">
-                                <span>All Categories</span>
-                            </a>
-                        </li>
-                        <?php if ($showHotDealsMenu): ?>
-                        <li>
-                            <a href="<?php echo BASE_URL; ?>shop.php?deals=hot-deals"
-                               class="hot-deals-link <?php echo $isHotDealsView ? 'active' : ''; ?>">
-                                <span><i class="fas fa-fire"></i> Hot Deals</span>
-                            </a>
-                        </li>
-                        <?php endif; ?>
                         <?php foreach ($categories as $cat): ?>
                         <li>
-                            <a href="<?php echo BASE_URL; ?>shop.php?category=<?php echo htmlspecialchars($cat['slug']); ?>" 
-                               class="<?php echo ($selectedCategory === $cat['slug']) ? 'active' : ''; ?>">
-                                <span><?php echo htmlspecialchars($cat['name']); ?></span>
+                            <a href="<?php echo BASE_URL; ?>shop.php?category=<?php echo htmlspecialchars($cat['slug']); ?>"
+                               class="<?php echo $selectedCategory === $cat['slug'] ? 'active' : ''; ?>">
+                                <?php echo htmlspecialchars($cat['name']); ?>
                             </a>
                         </li>
                         <?php endforeach; ?>
+                        <?php if ($showHotDealsMenu): ?>
+                        <li>
+                            <a href="<?php echo BASE_URL; ?>shop.php?deals=hot-deals" class="hot-deals-link <?php echo $isHotDealsView ? 'active' : ''; ?>">
+                                <i class="fas fa-bolt"></i> Hot Deals
+                            </a>
+                        </li>
+                        <?php endif; ?>
                     </ul>
-                </div>
-
-                <div class="sidebar-help">
-                    <h4>Need Help?</h4>
-                    <p>Have a question about this product? Contact us.</p>
-                    <a href="https://wa.me/<?php echo STORE_WHATSAPP; ?>" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
-                        <i class="fab fa-whatsapp"></i> WhatsApp Us
-                    </a>
                 </div>
             </aside>
 
             <!-- Products Grid -->
             <div class="shop-main">
-                <div class="shop-header">
+                <?php if (!$isAllCategoriesView && !empty($categories)): ?>
+                <div class="shop-mobile-cat-switcher" aria-label="Category switcher">
+                    <button type="button"
+                            class="shop-mobile-cat-pill shop-mobile-cat-pill--btn"
+                            onclick="if (window.openMobileCatSheet) { window.openMobileCatSheet('<?php echo htmlspecialchars($selectedCategory, ENT_QUOTES); ?>'); }">
+                        <i class="fas fa-th-large"></i>
+                        <span>Categories</span>
+                    </button>
+                    <?php foreach ($categories as $mPillCat): ?>
+                    <a href="<?php echo BASE_URL; ?>shop.php?category=<?php echo htmlspecialchars($mPillCat['slug']); ?>"
+                       class="shop-mobile-cat-pill<?php echo $selectedCategory === $mPillCat['slug'] ? ' is-active' : ''; ?>">
+                        <?php echo htmlspecialchars($mPillCat['name']); ?>
+                    </a>
+                    <?php endforeach; ?>
+                </div>
+                <?php endif; ?>
+
+                <div class="shop-header<?php echo $isAllCategoriesView ? ' shop-header--categories' : ''; ?>">
                     <h2><?php
                         if ($isHotDealsView) {
                             echo 'Hot Deals';
@@ -692,15 +977,17 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
                         }
                     ?></h2>
                     <?php if ($isHotDealsView || $isAllProductsView || $catInfo || !empty($selectedSubcategory)): ?>
-                    <span class="result-count"><?php echo count($products); ?> product(s) found</span>
+                    <span class="result-count"><?php echo (int)$totalProducts; ?> product(s) found</span>
                     <?php endif; ?>
                 </div>
 
                 <?php
                 // Show subcategories if category is selected and has subcategories (and no subcategory filter is active)
                 $showSubcats = [];
-                if (!class_exists('SubcategoryDAL')) { require_once __DIR__ . '/../dal/SubcategoryDAL.php'; }
-                $shopSubDAL = new SubcategoryDAL();
+                if (!isset($shopSubDAL)) {
+                    if (!class_exists('SubcategoryDAL')) { require_once __DIR__ . '/../dal/SubcategoryDAL.php'; }
+                    $shopSubDAL = new SubcategoryDAL();
+                }
                 
                 if ($catInfo && empty($selectedSubcategory)) {
                     $showSubcats = $shopSubDAL->getByCategory($catInfo['id']);
@@ -708,6 +995,76 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
                 ?>
 
                 <?php if ($isAllCategoriesView): ?>
+                <!-- Mobile Responsive Split Category Navigation -->
+                <div class="shop-mobile-cat-browser" id="shopMobileCatBrowser">
+                    <div class="mobile-cat-sheet-header">
+                        <h3>Categories</h3>
+                        <div class="mobile-cat-header-actions">
+                            <a href="<?php echo BASE_URL; ?>shop.php?view=all-products" class="mobile-cat-header-action" aria-label="All products" title="View all products">
+                                <i class="fas fa-th-large"></i>
+                            </a>
+                            <a href="<?php echo BASE_URL; ?>contact.php" class="mobile-cat-header-action" aria-label="Help and support" title="Help &amp; Support">
+                                <i class="far fa-question-circle"></i>
+                            </a>
+                        </div>
+                    </div>
+                    <div class="mobile-cat-split">
+                        <div class="mobile-cat-rail" id="shopMobileCatRail" role="tablist" aria-label="Main categories" aria-orientation="vertical">
+                            <?php foreach ($shopCategoriesTree as $catIdx => $mCat):
+                                $isActiveMobileCat = ($catIdx === 0);
+                            ?>
+                            <button type="button"
+                                    class="mobile-cat-rail-item<?php echo $isActiveMobileCat ? ' is-active' : ''; ?>"
+                                    role="tab"
+                                    aria-selected="<?php echo $isActiveMobileCat ? 'true' : 'false'; ?>"
+                                    data-cat-slug="<?php echo htmlspecialchars($mCat['slug']); ?>">
+                                <span><?php echo htmlspecialchars($mCat['name']); ?></span>
+                            </button>
+                            <?php endforeach; ?>
+                        </div>
+                        <div class="mobile-cat-content" id="shopMobileCatContent">
+                            <?php foreach ($shopCategoriesTree as $catIdx => $mCat):
+                                $isActiveMobileCat = ($catIdx === 0);
+                                $mCatSubs = $mCat['subcategories'] ?? [];
+                            ?>
+                            <div class="mobile-cat-panel<?php echo $isActiveMobileCat ? ' is-active' : ''; ?>"
+                                 role="tabpanel"
+                                 data-cat-slug="<?php echo htmlspecialchars($mCat['slug']); ?>"
+                                 <?php echo $isActiveMobileCat ? '' : 'hidden'; ?>>
+                                <div class="mobile-subcat-grid">
+                                    <?php foreach ($mCatSubs as $mSub): ?>
+                                    <a href="<?php echo BASE_URL; ?>shop.php?category=<?php echo urlencode($mCat['slug']); ?>&amp;subcategory=<?php echo urlencode($mSub['slug']); ?>"
+                                       class="mobile-subcat-card">
+                                        <span class="mobile-subcat-thumb">
+                                            <?php if (!empty($mSub['resolved_image'])): ?>
+                                            <img src="<?php echo htmlspecialchars($mSub['resolved_image']); ?>"
+                                                 alt="<?php echo htmlspecialchars($mSub['name']); ?>"
+                                                 loading="lazy">
+                                            <?php else: ?>
+                                            <span class="mobile-subcat-fallback">
+                                                <i class="fas fa-box-open"></i>
+                                            </span>
+                                            <?php endif; ?>
+                                        </span>
+                                        <span class="mobile-subcat-name"><?php echo htmlspecialchars($mSub['name']); ?></span>
+                                    </a>
+                                    <?php endforeach; ?>
+                                    <a href="<?php echo BASE_URL; ?>shop.php?category=<?php echo urlencode($mCat['slug']); ?>"
+                                       class="mobile-subcat-card mobile-subcat-viewall">
+                                        <span class="mobile-subcat-thumb mobile-subcat-thumb-icon">
+                                            <span class="mobile-viewall-grid-icon" aria-hidden="true">
+                                                <span></span><span></span><span></span><span></span>
+                                            </span>
+                                        </span>
+                                        <span class="mobile-subcat-name">View all</span>
+                                    </a>
+                                </div>
+                            </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="shop-categories-grid">
                     <?php if (!empty($categories)): ?>
                         <?php foreach ($categories as $cat): ?>
@@ -737,13 +1094,27 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
                     <span>Browse by Collection</span>
                 </div>
                 <div class="subcategory-cards-grid">
-                    <?php foreach ($showSubcats as $subItem): ?>
+                    <?php foreach ($showSubcats as $subItem):
+                        $subImgPath = trim((string)($subItem['image'] ?? ''));
+                        if ($subImgPath === '') {
+                            $subProds = $productDAL->getBySubcategory((int)$subItem['id']);
+                            foreach ($subProds as $sp) {
+                                if (!empty($sp['image'])) {
+                                    $subImgPath = trim((string)$sp['image']);
+                                    break;
+                                }
+                            }
+                        }
+                        if ($subImgPath === '' && !empty($catInfo['image'])) {
+                            $subImgPath = trim((string)$catInfo['image']);
+                        }
+                    ?>
                     <a href="<?php echo BASE_URL; ?>shop.php?category=<?php echo htmlspecialchars($catInfo['slug']); ?>&subcategory=<?php echo htmlspecialchars($subItem['slug']); ?>" class="subcategory-card">
                         <div class="subcategory-card-img">
-                            <?php if (!empty($subItem['image'])): ?>
-                            <img src="<?php echo htmlspecialchars(media_image_url($subItem['image'])); ?>" alt="<?php echo htmlspecialchars($subItem['name']); ?>" loading="lazy">
+                            <?php if ($subImgPath !== ''): ?>
+                            <img src="<?php echo htmlspecialchars(media_image_url($subImgPath)); ?>" alt="<?php echo htmlspecialchars($subItem['name']); ?>" loading="lazy">
                             <?php else: ?>
-                            <div class="subcategory-placeholder"><i class="fas fa-tshirt"></i></div>
+                            <div class="subcategory-placeholder"><i class="fas fa-box-open"></i></div>
                             <?php endif; ?>
                             <div class="subcategory-overlay">
                                 <h4><?php echo htmlspecialchars($subItem['name']); ?></h4>
@@ -753,14 +1124,50 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
                     </a>
                     <?php endforeach; ?>
                 </div>
+                <?php endif; ?>
 
-                <?php 
-                // When subcategories are displayed, show only 4 random products below
-                shuffle($products);
-                $products = array_slice($products, 0, 4);
+                <?php if ($catInfo && !$isAllCategoriesView):
+                    $filterBaseParams = ['category' => $catInfo['slug']];
+                    if (!empty($selectedSubcategory)) {
+                        $filterBaseParams['subcategory'] = $selectedSubcategory;
+                    }
+                    $filterTabs = [
+                        'all' => ['label' => 'All', 'icon' => 'fa-heart'],
+                        'popular' => ['label' => 'Popular Picks', 'icon' => 'fa-fire'],
+                        'new-arrivals' => ['label' => 'New Arrivals', 'icon' => 'fa-bolt'],
+                    ];
                 ?>
-                <div class="subcat-section-title" style="margin-top:30px;">
-                    <span>Featured Products</span>
+                <div class="shop-filter-bar-wrap">
+                    <div class="shop-filter-pills" role="navigation" aria-label="Category product filters">
+                        <?php foreach ($filterTabs as $tabKey => $tabCfg):
+                            $tabParams = $filterBaseParams;
+                            if ($tabKey !== 'all') {
+                                $tabParams['filter'] = $tabKey;
+                            }
+                            $tabHref = BASE_URL . 'shop.php?' . http_build_query($tabParams);
+                        ?>
+                        <a href="<?php echo htmlspecialchars($tabHref); ?>"
+                           class="shop-filter-pill<?php echo $selectedFilter === $tabKey ? ' is-active' : ''; ?>"
+                           data-filter="<?php echo htmlspecialchars($tabKey); ?>">
+                            <i class="fas <?php echo htmlspecialchars($tabCfg['icon']); ?>" aria-hidden="true"></i>
+                            <span><?php echo htmlspecialchars($tabCfg['label']); ?></span>
+                        </a>
+                        <?php endforeach; ?>
+                    </div>
+                    <span class="shop-filter-meta">
+                        <?php
+                        if ($selectedFilter === 'new-arrivals') {
+                            echo 'Newest first';
+                        } elseif ($selectedFilter === 'popular') {
+                            echo 'Popular &amp; best-selling';
+                        } else {
+                            echo 'All products in ' . htmlspecialchars($catInfo['name']);
+                        }
+                        if ($totalPages > 1) {
+                            echo ' &bull; Page ' . (int)$currentPage . ' of ' . (int)$totalPages;
+                        }
+                        ?>
+                    </span>
                 </div>
                 <?php endif; ?>
 
@@ -770,7 +1177,7 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
                     <div class="empty-state">
                         <i class="fas fa-box-open"></i>
                         <h3>No products found</h3>
-                        <p>Products will appear here once they are added by the admin.</p>
+                        <p><?php echo $selectedFilter === 'popular' ? 'No popular picks matched in this category yet.' : 'Products will appear here once they are added by the admin.'; ?></p>
                     </div>
                     <?php else: ?>
                     <?php
@@ -779,7 +1186,7 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
                         $cardBadge = null;
                         if ($isHotDealsView) {
                             $cardBadge = 'hot-deal';
-                        } elseif (!empty($prod['featured'])) {
+                        } elseif ($selectedFilter === 'popular' || !empty($prod['featured'])) {
                             $cardBadge = 'bestseller';
                         }
                         include __DIR__ . '/partials/product-card.php';
@@ -787,13 +1194,86 @@ $isAllProductsView = $viewAllProducts && empty($selectedCategory) && empty($sear
                     ?>
                     <?php endif; ?>
                 </div>
+                <?php if ($totalPages > 1):
+                    $pageBaseParams = $_GET;
+                ?>
+                <nav class="shop-pagination" aria-label="Product pagination">
+                    <?php
+                    $prevParams = $pageBaseParams;
+                    $prevParams['page'] = max(1, $currentPage - 1);
+                    $nextParams = $pageBaseParams;
+                    $nextParams['page'] = min($totalPages, $currentPage + 1);
+                    ?>
+                    <a href="<?php echo htmlspecialchars(BASE_URL . 'shop.php?' . http_build_query($prevParams)); ?>"
+                       class="shop-page-link<?php echo $currentPage <= 1 ? ' is-disabled' : ''; ?>">&laquo; Prev</a>
+                    <?php for ($sp = 1; $sp <= $totalPages; $sp++):
+                        $numParams = $pageBaseParams;
+                        $numParams['page'] = $sp;
+                    ?>
+                    <a href="<?php echo htmlspecialchars(BASE_URL . 'shop.php?' . http_build_query($numParams)); ?>"
+                       class="shop-page-link<?php echo $sp === $currentPage ? ' is-active' : ''; ?>"><?php echo $sp; ?></a>
+                    <?php endfor; ?>
+                    <a href="<?php echo htmlspecialchars(BASE_URL . 'shop.php?' . http_build_query($nextParams)); ?>"
+                       class="shop-page-link<?php echo $currentPage >= $totalPages ? ' is-disabled' : ''; ?>">Next &raquo;</a>
+                </nav>
+                <?php endif; ?>
                 <?php if (!empty($products)): ?>
                 <?php require_once __DIR__ . '/partials/product-quick-view.php'; ?>
                 <?php endif; ?>
                 <?php endif; ?>
+
+                <div class="shop-help-bar">
+                    <div>
+                        <h4>Need Help?</h4>
+                        <p>Have a question about our products? Contact our team on WhatsApp.</p>
+                    </div>
+                    <a href="https://wa.me/<?php echo STORE_WHATSAPP; ?>" target="_blank" rel="noopener noreferrer" class="btn-whatsapp">
+                        <i class="fab fa-whatsapp"></i> WhatsApp Us
+                    </a>
+                </div>
             </div>
         </div>
     </div>
 </section>
+
+<script>
+(function() {
+    function initShopMobileCategoryBrowser() {
+        var rail = document.getElementById('shopMobileCatRail');
+        var content = document.getElementById('shopMobileCatContent');
+        if (!rail || !content || rail.dataset.bound) return;
+        rail.dataset.bound = '1';
+
+        rail.addEventListener('click', function(e) {
+            var tab = e.target.closest('.mobile-cat-rail-item');
+            if (!tab) return;
+            var slug = tab.getAttribute('data-cat-slug');
+            if (!slug) return;
+
+            rail.querySelectorAll('.mobile-cat-rail-item').forEach(function(item) {
+                var active = item.getAttribute('data-cat-slug') === slug;
+                item.classList.toggle('is-active', active);
+                item.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+
+            content.querySelectorAll('.mobile-cat-panel').forEach(function(panel) {
+                var active = panel.getAttribute('data-cat-slug') === slug;
+                panel.classList.toggle('is-active', active);
+                panel.hidden = !active;
+            });
+
+            content.scrollTop = 0;
+            tab.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        });
+    }
+
+    document.addEventListener('turbo:load', initShopMobileCategoryBrowser);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initShopMobileCategoryBrowser);
+    } else {
+        initShopMobileCategoryBrowser();
+    }
+})();
+</script>
 
 <?php require_once __DIR__ . '/partials/footer.php'; ?>
